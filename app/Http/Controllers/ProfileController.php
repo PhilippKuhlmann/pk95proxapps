@@ -2,16 +2,20 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Auth\LoginController;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\MessageBag;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
- * "Passwort ändern" for the signed-in user.
+ * "Passwort und Passkeys" for the signed-in user.
  */
 class ProfileController extends Controller
 {
@@ -49,6 +53,23 @@ class ProfileController extends Controller
         static::deleteOtherSessions($user->getAuthIdentifier(), $request->session()->getId());
 
         return redirect()->route('profile.edit')->with('success', 'Passwort geändert.');
+    }
+
+    /** The password again before passkeys change (middleware password.confirm); limited like the login. */
+    public function confirm(Request $request): Response
+    {
+        $key = 'confirm-password:'.$request->user()->getAuthIdentifier();
+        abort_if(RateLimiter::tooManyAttempts($key, LoginController::MAX_ATTEMPTS), 429);
+
+        if (! Hash::check((string) $request->input('password'), $request->user()->password)) {
+            RateLimiter::hit($key, LoginController::DECAY);
+
+            throw ValidationException::withMessages(['password' => 'Das Passwort ist falsch.']);
+        }
+        RateLimiter::clear($key);
+        $request->session()->passwordConfirmed();
+
+        return response()->noContent();
     }
 
     /** Remove all stored sessions of this user except the current one (database driver). */
