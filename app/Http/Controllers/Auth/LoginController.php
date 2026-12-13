@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Laravel\Passkeys\Passkey;
 
 class LoginController extends Controller
 {
@@ -28,7 +29,7 @@ class LoginController extends Controller
             return redirect()->route('setup');
         }
 
-        return view('auth.login');
+        return view('auth.login', ['passkeys' => Passkey::query()->exists()]);
     }
 
     public function store(Request $request): RedirectResponse

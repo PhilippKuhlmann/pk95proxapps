@@ -9,7 +9,7 @@
             <div>
                 <x-input.feldname for="username" value="Benutzername" />
                 <x-input.text id="username" feld="username" class="mt-1.5 block w-full" type="text"
-                    name="username" :value="old('username')" required autofocus autocomplete="username" />
+                    name="username" :value="old('username')" :autocomplete="$passkeys ? 'username webauthn' : 'username'" required autofocus />
             </div>
 
             <div class="mt-5">
@@ -25,6 +25,23 @@
 
             <x-input.button class="mt-7" size="blatt" label="Anmelden" />
         </form>
+
+        {{-- only where it works: on the address the passkeys belong to (resources/js/passkeys.js) --}}
+        @if ($passkeys)
+            <div x-data="passkeyAnmeldung({{ Js::from([
+                    'origin' => config('passkeys.allowed_origins')[0],
+                    'optionsUrl' => route('passkey.login-options', absolute: false),
+                    'loginUrl' => route('passkey.login', absolute: false),
+                ]) }})" x-show="bereit" x-cloak data-passkey-login>
+                <div class="my-5 flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
+                    <span class="h-px flex-1 bg-gray-200 dark:bg-gray-700"></span>oder<span class="h-px flex-1 bg-gray-200 dark:bg-gray-700"></span>
+                </div>
+                <x-input.button type="button" size="blatt" color="gray" x-on:click="anmelden()" x-bind:disabled="busy">
+                    <x-icon name="key" class="h-5 w-5" sw="1.5" />Mit Passkey anmelden
+                </x-input.button>
+                <p x-show="fehler" x-cloak x-text="fehler" role="alert" class="mt-3 text-sm text-red-600 dark:text-red-400"></p>
+            </div>
+        @endif
 
         <x-slot:fuss>Apps als Debian-LXC auf Proxmox VE ausrollen.</x-slot:fuss>
     </x-anmeldeblatt>

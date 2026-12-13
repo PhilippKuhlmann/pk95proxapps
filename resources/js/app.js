@@ -1,4 +1,5 @@
 import { initThemeToggle, registerPk95 } from '../ui-kit/pk95.js';
+import { registerPasskeys } from './passkeys';
 
 /*
  * ProxApps UI behaviour. Alpine comes with the standard Livewire bundle, so everything
@@ -20,6 +21,7 @@ document.addEventListener('livewire:navigated', () => {
 document.addEventListener('alpine:init', () => {
     const Alpine = window.Alpine;
     registerPk95(Alpine);
+    registerPasskeys(Alpine);
 
     // ---- live deployment log console --------------------------------------------------------
     Alpine.data('deploymentLog', (initial) => ({

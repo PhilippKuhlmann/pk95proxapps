@@ -30,6 +30,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::post('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::post('/profile/confirm', [ProfileController::class, 'confirm'])->name('profile.confirm');
 
     Route::livewire('/', Dashboard::class)->name('dashboard');
 

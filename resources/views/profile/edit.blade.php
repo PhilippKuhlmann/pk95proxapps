@@ -1,13 +1,15 @@
-<x-layouts::app title="Passwort ändern">
-    <div class="md:flex xs:flex-col mx-auto px-3 max-w-3xl">
+<x-layouts::app title="Passwort und Passkeys">
+    <div class="mx-auto flex max-w-3xl flex-col px-3">
+        <a href="{{ route('dashboard') }}"
+            class="mt-3 inline-flex w-fit items-center gap-1 text-sm text-gray-500 hover:text-cerulean-600 dark:text-gray-400 dark:hover:text-cerulean-400">
+            <x-icon name="back" class="h-4 w-4" sw="2" />Zurück
+        </a>
+        <livewire:profile.passkeys />
+
         <form method="POST" action="{{ route('profile.update') }}"
             class="p-5 sm:p-6 rounded-xl border border-gray-200 bg-white shadow-xs dark:bg-gray-800 dark:border-gray-700 w-full my-3">
             @csrf
             <div class="flex flex-col text-cerulean-950 dark:text-cerulean-500 w-full">
-                <a href="{{ route('dashboard') }}"
-                    class="mb-2 inline-flex w-fit items-center gap-1 text-sm text-gray-500 hover:text-cerulean-600 dark:text-gray-400 dark:hover:text-cerulean-400">
-                    <x-icon name="back" class="h-4 w-4" sw="2" />Zurück
-                </a>
                 <div class="text-2xl font-CoconPro">Passwort ändern</div>
                 <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
                     Angemeldet als <span class="font-mono text-gray-700 dark:text-gray-300">{{ auth()->user()->username }}</span>
@@ -17,7 +19,7 @@
                     <div class="flex flex-col sm:col-span-2">
                         <x-input.label for="current" value="Aktuelles Passwort" />
                         <x-input.text id="current" name="current" feld="current" type="password" class="mt-1 w-full"
-                            autocomplete="current-password" required autofocus />
+                            autocomplete="current-password" required />
                         <x-input.fehler feld="current" />
                     </div>
                     <div class="flex flex-col">

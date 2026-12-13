@@ -132,7 +132,7 @@ Nach der Anmeldung dieselben Seiten wie unter Core, in der eigenen Oberfläche:
 ```yaml
 services:
   proxapps:
-    image: ghcr.io/philippkuhlmann/pk95-proxapps:1.3.0
+    image: ghcr.io/philippkuhlmann/pk95-proxapps:1.4.0
     container_name: pk95-proxapps
     restart: unless-stopped
     ports:
@@ -163,6 +163,11 @@ docker compose logs proxapps | grep Einrichtungscode
 2. Unter **Proxmox-Verbindungen → Neu** die Verbindung anlegen, wie in
    [docs/proxmox-token.md](docs/proxmox-token.md) beschrieben.
 3. Optional unter **Einstellungen** ein Netzwerkprofil anlegen, dann im **App-Katalog** ausrollen.
+
+**Passkeys:** Im Benutzermenü unter **Passwort und Passkeys** legst du Passkeys an und meldest dich dann per
+Fingerabdruck, Gesicht oder Geräte-PIN an; das Passwort bleibt als Ersatz gültig. Passkeys gelten nur unter
+der Adresse aus `APP_URL`, und die braucht eine Domain mit HTTPS, z. B. `https://proxapps.example.com` hinter
+einem Reverse-Proxy. Unter einer IP-Adresse zeigt die Seite stattdessen einen Hinweis.
 
 **Daten:** Alles Persistente liegt im Volume `proxapps-storage` unter `/app/storage`: SQLite-Datenbank,
 Anwendungsschlüssel (`app.key`, verschlüsselt Token-Secrets und Passwörter) und das SSH-Schlüsselpaar des
