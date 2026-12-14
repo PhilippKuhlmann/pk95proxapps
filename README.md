@@ -4,7 +4,7 @@ PK95 ProxApps rollt Apps per Klick als **Debian-LXC** auf deinem **Proxmox VE** 
 Einzelserver oder im Cluster. Gedacht ist es für Homelab und kleine Firmennetze: Nextcloud, Vaultwarden,
 Paperless-ngx & Co. laufen danach je in einem eigenen Container und werden zentral aktualisiert.
 
-Teil von PK95 – läuft eigenständig oder unter [PK95 Core](https://github.com/PhilippKuhlmann/pk95core). Mehr auf [pk95.de](https://pk95.de/produkte/proxapps/).
+Teil von PK95 – läuft eigenständig oder unter [PK95 Core](https://github.com/PhilippKuhlmann/pk95core). Mehr auf [pk95.de](https://pk95.de/produkte/proxapps/). Online ausprobieren: [Demo](https://proxapps.demo.pk95.de/) mit Beispieldaten, sie setzt sich jede volle Stunde zurück.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.png">
