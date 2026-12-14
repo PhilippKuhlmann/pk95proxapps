@@ -7,4 +7,4 @@ as Debian LXC containers on Proxmox VE. UI follows the DokuVault design (~/code/
 - Format: `vendor/bin/pint`
 - Build assets: `npm run build`
 - UI language: German. Code/comments: English.
-- The Proxmox host `<proxmox-host>` is production (the real address is in the git-ignored `CLAUDE.local.md`): only ever create new containers tagged `proxapps`; never touch others.
+- The Proxmox host `<proxmox-host>` is production (the real address is in the git-ignored `CLAUDE.local.md`): only ever create new containers tagged `pk95proxapps` (older ones: `proxapps`); never touch others.
