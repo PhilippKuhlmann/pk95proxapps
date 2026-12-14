@@ -1,4 +1,4 @@
-import { browserSupportsWebAuthn, browserSupportsWebAuthnAutofill, startAuthentication, startRegistration } from '@simplewebauthn/browser';
+import { browserSupportsWebAuthn, startAuthentication, startRegistration } from '@simplewebauthn/browser';
 
 /*
  * Passkeys: sign-in on the login page, adding and removing on the account page. The server side is
@@ -58,37 +58,22 @@ export function registerPasskeys(Alpine) {
         fehler: '',
         init() {
             this.bereit = obstacle(origin) === '';
-            this.vorschlagen();
         },
-        // the browser offers the passkey in the user name field (conditional UI)
-        async vorschlagen() {
-            if (!this.bereit || !(await browserSupportsWebAuthnAutofill())) return;
-            await this.pruefen(true);
-        },
+        // only through the button below the form: no suggestion in the user name field (no conditional UI)
         async anmelden() {
             this.busy = true;
             this.fehler = '';
-            const done = await this.pruefen(false);
-            if (done) return;
-            this.busy = false;
-            this.vorschlagen();
-        },
-        async pruefen(useBrowserAutofill) {
-            let answered = false;
             try {
                 const { options } = await request('GET', optionsUrl);
-                const credential = await startAuthentication({ optionsJSON: options, useBrowserAutofill });
-                answered = true;
+                const credential = await startAuthentication({ optionsJSON: options });
                 const remember = document.getElementById('remember_me')?.checked ?? false;
                 const { redirect } = await request('POST', loginUrl, { credential, remember });
                 window.location.assign(redirect);
-                return true;
             } catch (e) {
-                // a failed suggestion stays silent until the user picked a passkey
-                if (!cancelled(e) && (answered || !useBrowserAutofill)) {
+                if (!cancelled(e)) {
                     this.fehler = explain(e, 'Dieser Passkey gilt hier nicht (mehr). Melde dich mit deinem Passwort an und lege ihn neu an.');
                 }
-                return false;
+                this.busy = false;
             }
         },
     }));

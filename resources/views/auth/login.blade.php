@@ -9,7 +9,7 @@
             <div>
                 <x-input.feldname for="username" value="Benutzername" />
                 <x-input.text id="username" feld="username" class="mt-1.5 block w-full" type="text"
-                    name="username" :value="old('username')" :autocomplete="$passkeys ? 'username webauthn' : 'username'" required autofocus />
+                    name="username" :value="old('username')" autocomplete="username" required autofocus />
             </div>
 
             <div class="mt-5">
