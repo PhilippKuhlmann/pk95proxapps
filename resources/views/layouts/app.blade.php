@@ -29,6 +29,9 @@
     <div class="mt-16 lg:ml-64" x-bind:class="{ 'lg:ml-0!': menuEin }"></div>
 
     <main class="lg:ml-64 pb-10" x-bind:class="{ 'lg:ml-0!': menuEin }">
+        @if (config('pk95proxapps.demo'))
+            <x-demo-banner />
+        @endif
         {{ $slot }}
     </main>
 

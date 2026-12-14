@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Demo\Demo;
 use App\Jobs\SendCoreEvent;
 use App\Models\Deployment;
 use App\Models\UpdateRun;
@@ -24,6 +25,11 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(DeployerKey::class, fn () => new DeployerKey);
         $this->app->singleton(Ipam::class);
         $this->app->singleton(ClientFactory::class);
+
+        // Demo mode: the demo variants of everything that reaches outside (App\Demo).
+        if (Demo::enabled()) {
+            Demo::bind($this->app);
+        }
     }
 
     /**
@@ -55,6 +61,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        if (Demo::enabled()) {
+            Demo::install();
+        }
+
         // PK95 Core mode: finished deployments and updates become events in Core.
         Deployment::updated(function (Deployment $d) {
             if (! $d->wasChanged('status')) {

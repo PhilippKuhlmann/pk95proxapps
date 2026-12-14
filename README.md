@@ -132,7 +132,7 @@ Nach der Anmeldung dieselben Seiten wie unter Core, in der eigenen Oberfläche:
 ```yaml
 services:
   proxapps:
-    image: ghcr.io/philippkuhlmann/pk95-proxapps:1.4.1
+    image: ghcr.io/philippkuhlmann/pk95-proxapps:1.5.0
     container_name: pk95-proxapps
     restart: unless-stopped
     ports:
@@ -192,6 +192,27 @@ docker run --rm -v proxapps_proxapps-storage:/data -v "$PWD":/backup alpine \
 docker compose start
 ```
 
+## Demo
+
+Mit `PK95_DEMO=1` startet ProxApps als Demo, ganz ohne Proxmox:
+
+```bash
+docker run --rm -p 8080:8080 -e PK95_DEMO=1 ghcr.io/philippkuhlmann/pk95-proxapps:1.5.0
+```
+
+Anmeldung mit Benutzer `demo` und Passwort `pk95-demo-2026` (die Anmeldeseite zeigt beides an).
+
+- Die Demo zeigt einen Beispiel-Cluster „Musterstadt“ mit zwei Nodes, Netzprofilen und einigen
+  ausgerollten Apps samt Updates und Snapshots, mit denselben Werten wie die Demo von PK95 Core
+  (Muster GmbH, LAN 192.168.10.0/24).
+- Ein Deployment legt nur einen Beispiel-Container in der Liste an; Starten, Stoppen, Updates und
+  Entfernen wirken ebenfalls nur auf die Beispieldaten.
+- Nichts verlässt den Container: keine Anfrage an Proxmox, kein SSH, kein Ping ins Netz.
+- Gesperrt sind Passwort, Passkeys sowie das Ändern und Löschen der Proxmox-Verbindung
+  („In der Demo nicht möglich.“).
+- Jeder Start beginnt frisch: Datenbank und Schlüssel liegen in einem temporären Verzeichnis, nie im
+  Volume. Unter PK95 Core hat die Variable keine Wirkung.
+
 ## Konfiguration
 
 Weitere Umgebungsvariablen (alle optional):
@@ -204,6 +225,7 @@ Weitere Umgebungsvariablen (alle optional):
 | `TRUSTED_PROXIES` | leer | IPs der Reverse-Proxys (kommagetrennt), deren `X-Forwarded-*`-Header gelten |
 | `PK95PROXAPPS_CATALOG` | mitgelieferter Katalog | Pfad zu einem eigenen Katalog, siehe [docs/eigene-apps.md](docs/eigene-apps.md) |
 | `APP_KEY` | aus `app.key` im Volume | Anwendungsschlüssel; nur setzen, wenn du ihn selbst verwaltest |
+| `PK95_DEMO` | – | `1` startet die Demo (siehe oben) |
 
 Die Variablen `PK95_CORE_MODE`, `PK95_CORE_URL` und `PK95_CORE_TOKEN` setzt PK95 Core selbst; im
 Betrieb ohne Core bleiben sie leer.

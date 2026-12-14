@@ -2,6 +2,8 @@
 
 namespace App\Services\Proxmox;
 
+use App\Demo\Demo;
+
 /**
  * TLS helpers: Proxmox ships certificates signed by its own cluster CA whose SAN usually
  * does not contain the address people connect to. Instead of disabling verification we pin
@@ -37,6 +39,9 @@ class Tls
      */
     public static function inspect(string $url, float $timeout = 8.0): array
     {
+        if (Demo::enabled()) {
+            throw new ProxmoxException(Demo::MESSAGE);
+        }
         $url = static::normalizeUrl($url);
         $parts = parse_url($url);
         $host = trim((string) $parts['host'], '[]');
