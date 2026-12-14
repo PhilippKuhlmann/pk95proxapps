@@ -77,7 +77,7 @@ class DemoModeTest extends FeatureTestCase
             '/updates', '/settings', '/connections', '/connections/1/edit', '/profile'] as $page) {
             $this->get($page)->assertOk()->assertSee('data-demo-banner', false);
         }
-        $this->get('/deployments')->assertSee('nextcloud')->assertSee('192.0.2.51')->assertSee('Immich');
+        $this->get('/deployments')->assertSee('nextcloud')->assertSee('192.168.10.51')->assertSee('Immich');
         $this->get('/updates')->assertSee('11.7.0');
     }
 
@@ -100,13 +100,13 @@ class DemoModeTest extends FeatureTestCase
         Livewire::test(Deploy::class, ['app' => 'stirling-pdf'])
             ->assertSet('apiError', null)
             ->assertSet('v.node', 'pve1')
-            ->assertSet('v.ip', '192.0.2.50')
+            ->assertSet('v.ip', '192.168.10.50')
             ->set('v.hostname', 'pdf2')
             ->call('submit')
             ->assertHasNoErrors();
 
         $d = Deployment::query()->latest('id')->firstOrFail();
-        $this->assertSame(['success', 'pdf2', '192.0.2.50'], [$d->status, $d->hostname, $d->ip]);
+        $this->assertSame(['success', 'pdf2', '192.168.10.50'], [$d->status, $d->hostname, $d->ip]);
         $this->assertTrue($d->logs()->where('message', 'like', '%Beispiel-Container%')->exists());
         $guests = collect(Connection::query()->find(1)->client(5)->guests());
         $this->assertSame('running', $guests->firstWhere('vmid', $d->vmid)['status']);

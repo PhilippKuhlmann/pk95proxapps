@@ -75,7 +75,7 @@ grep -q "pk95-demo-2026" <<<"$login" || { echo "Anmeldeseite ohne Demo-Zugang" >
 csrf="$(grep -o 'name="_token" value="[^"]*"' <<<"$login" | head -1 | sed 's/.*value="//; s/"$//')"
 curl -sf -b "$jar" -c "$jar" -o /dev/null --data-urlencode "_token=$csrf" -d username=demo -d password=pk95-demo-2026 \
   http://127.0.0.1:18084/login
-curl -sf -b "$jar" http://127.0.0.1:18084/deployments | grep -q "192.0.2.51" \
+curl -sf -b "$jar" http://127.0.0.1:18084/deployments | grep -q "192.168.10.51" \
   || { echo "Demo ohne Beispieldaten" >&2; exit 1; }
 rm -f "$jar"
 if docker exec smoke-demo sh -c 'ls /app/storage/database.sqlite /app/storage/app/private/app.key /app/storage/app/private/setup.token 2>/dev/null | grep -q .'; then

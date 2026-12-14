@@ -14,11 +14,11 @@ use Illuminate\Support\Facades\Http;
  * The Proxmox VE API of the demo: a cluster "Musterstadt" with the nodes pve1 and pve2, a few
  * guests of other people and one container per ProxApps deployment (from the database, so new
  * demo deployments show up). Start, stop and remove change a state in the cache; every task
- * finishes at once with "OK". Example addresses only (192.0.2.0/24, 198.51.100.0/24).
+ * finishes at once with "OK". Values as in PK95 Core's demo (Muster GmbH, LAN 192.168.10.0/24).
  */
 class DemoProxmox
 {
-    public const URL = 'https://192.0.2.2:8006';
+    public const URL = 'https://192.168.10.2:8006';
 
     public const TEMPLATE = 'debian-13-standard_13.1-2_amd64.tar.zst';
 
@@ -26,13 +26,13 @@ class DemoProxmox
 
     /** Guests ProxApps did not create: [vmid, name, type, node, status, ip] */
     private const FOREIGN = [
-        [100, 'dc01', 'qemu', 'pve1', 'running', '192.0.2.10'],
-        [101, 'firewall', 'qemu', 'pve1', 'running', '192.0.2.1'],
-        [102, 'dns', 'lxc', 'pve1', 'running', '192.0.2.5'],
-        [110, 'backup', 'lxc', 'pve2', 'running', '192.0.2.11'],
-        [111, 'homeassistant', 'qemu', 'pve2', 'running', '192.0.2.12'],
-        [112, 'win-test', 'qemu', 'pve2', 'stopped', '192.0.2.13'],
-        [113, 'monitoring', 'lxc', 'pve2', 'running', '192.0.2.14'],
+        [100, 'srv-dc01', 'lxc', 'pve1', 'running', '192.168.10.10'],
+        [101, 'srv-file01', 'lxc', 'pve1', 'running', '192.168.10.12'],
+        [102, 'pk95', 'lxc', 'pve1', 'running', '192.168.10.5'],
+        [110, 'backup', 'lxc', 'pve2', 'running', '192.168.10.21'],
+        [111, 'homeassistant', 'qemu', 'pve2', 'running', '192.168.10.60'],
+        [112, 'win-test', 'qemu', 'pve2', 'stopped', '192.168.10.30'],
+        [113, 'monitoring', 'lxc', 'pve2', 'running', '192.168.10.31'],
         [9000, 'debian-13-vorlage', 'qemu', 'pve1', 'stopped', null],
     ];
 
@@ -79,8 +79,8 @@ class DemoProxmox
     {
         return [
             ['type' => 'cluster', 'id' => 'cluster', 'name' => 'musterstadt', 'nodes' => 2, 'quorate' => 1, 'version' => 4],
-            ['type' => 'node', 'id' => 'node/pve1', 'name' => 'pve1', 'nodeid' => 1, 'online' => 1, 'local' => 1, 'ip' => '192.0.2.3'],
-            ['type' => 'node', 'id' => 'node/pve2', 'name' => 'pve2', 'nodeid' => 2, 'online' => 1, 'local' => 0, 'ip' => '192.0.2.4'],
+            ['type' => 'node', 'id' => 'node/pve1', 'name' => 'pve1', 'nodeid' => 1, 'online' => 1, 'local' => 1, 'ip' => '192.168.10.3'],
+            ['type' => 'node', 'id' => 'node/pve2', 'name' => 'pve2', 'nodeid' => 2, 'online' => 1, 'local' => 0, 'ip' => '192.168.10.4'],
         ];
     }
 
@@ -152,7 +152,7 @@ class DemoProxmox
                 : [['storage' => 'local-zfs', 'type' => 'zfspool', 'active' => 1, 'avail' => 612 * self::GIB, 'total' => 860 * self::GIB],
                     ['storage' => 'nvme-thin', 'type' => 'lvmthin', 'active' => 1, 'avail' => 1340 * self::GIB, 'total' => 1800 * self::GIB]],
             $p === ['network'] => [
-                ['iface' => 'vmbr0', 'type' => 'bridge', 'comments' => 'LAN 192.0.2.0/24', 'cidr' => '192.0.2.3/24', 'bridge_vlan_aware' => 1],
+                ['iface' => 'vmbr0', 'type' => 'bridge', 'comments' => 'LAN 192.168.10.0/24', 'cidr' => '192.168.10.3/24', 'bridge_vlan_aware' => 1],
                 ['iface' => 'vmbr1', 'type' => 'bridge', 'comments' => 'Storage (10 GbE)', 'cidr' => null, 'bridge_vlan_aware' => 0],
             ],
             count($p) === 3 && $p[0] === 'storage' && $p[2] === 'content' => [['volid' => $p[1].':vztmpl/'.self::TEMPLATE] + $template],
@@ -182,7 +182,7 @@ class DemoProxmox
             $p === ['config'] && $method === 'PUT' => $d === null ? self::error(403, 'Permission check failed') : [],
             $p === ['config'] => $this->config($vmid, $g),
             $p === ['status', 'current'] => $this->current($vmid, $g),
-            $p === ['interfaces'] => [['name' => 'lo', 'inet' => '127.0.0.1/8'], ['name' => 'eth0', 'inet' => ($g['ip'] ?? '192.0.2.99').'/24']],
+            $p === ['interfaces'] => [['name' => 'lo', 'inet' => '127.0.0.1/8'], ['name' => 'eth0', 'inet' => ($g['ip'] ?? '192.168.10.99').'/24']],
             ($p[0] ?? '') === 'status' && $method === 'POST' => match ($p[1] ?? '') {
                 'start', 'reboot' => $this->change($vmid, 'running', $node, 'vz'.$p[1]),
                 'stop', 'shutdown' => $this->change($vmid, 'stopped', $node, 'vz'.$p[1]),
@@ -208,7 +208,7 @@ class DemoProxmox
             'cores' => (int) ($spec['cores'] ?? 2), 'memory' => (int) ($spec['memory'] ?? 2048), 'swap' => (int) ($spec['swap'] ?? 512),
             'rootfs' => 'local-zfs:subvol-'.$vmid.'-disk-0,size='.((int) ($spec['disk'] ?? 8)).'G',
             'net0' => 'name=eth0,bridge=vmbr0,firewall=0,hwaddr=BC:24:11:'.$mac
-                .',ip='.($g['ip'] !== null ? $g['ip'].'/24' : 'dhcp').',gw=192.0.2.1,type=veth',
+                .',ip='.($g['ip'] !== null ? $g['ip'].'/24' : 'dhcp').',gw=192.168.10.1,type=veth',
             'unprivileged' => 1, 'onboot' => 1,
         ];
         if ($d !== null) {

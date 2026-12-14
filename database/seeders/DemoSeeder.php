@@ -16,12 +16,15 @@ use App\Services\Deploy\DeployFormService;
 use App\Support\Settings;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
+use Random\Engine\Mt19937;
+use Random\Randomizer;
 
 /**
  * Sample installation for demo mode (PK95_DEMO=1), as in PK95 Core's demo of ProxApps: the demo
  * account, the cluster "Musterstadt" (DemoProxmox), two network profiles and the apps of Muster
- * GmbH as CT 201–205, a Stirling-PDF tried and removed again and an Immich that failed. Example
- * values only; times are relative to now, so the demo looks current whenever it starts.
+ * GmbH as CT 201–205, a Stirling-PDF tried and removed again and an Immich that failed. Values
+ * as in Core's demo (LAN 192.168.10.0/24, muster.example), the same fingerprint and passwords;
+ * times are relative to now, so the demo looks current whenever it starts.
  */
 class DemoSeeder extends Seeder
 {
@@ -29,7 +32,7 @@ class DemoSeeder extends Seeder
 
     /** [id, app, hostname, vmid, node, last octet, status, step, created (s ago), duration (s), subdomain, versions [installed, latest, os]] */
     private const DEPLOYMENTS = [
-        [1, 'nextcloud-aio', 'nextcloud', 201, 'pve1', 51, 'success', 'done', 45 * self::DAY + 19260, 734, 'cloud', ['11.6.0', '11.7.0', 12]],
+        [1, 'nextcloud-aio', 'nextcloud', 201, 'pve1', 51, 'success', 'done', 45 * self::DAY + 19260, 734, 'nextcloud', ['11.6.0', '11.7.0', 12]],
         [2, 'vaultwarden', 'vault', 202, 'pve1', 52, 'success', 'done', 44 * self::DAY + 7620, 188, 'vault', ['1.35.2', '1.35.2', 0]],
         [3, 'forgejo', 'git', 203, 'pve2', 53, 'success', 'done', 38 * self::DAY + 23640, 241, 'git', ['13.0.2', '13.0.3', 3]],
         [4, 'bookstack', 'wiki', 204, 'pve2', 54, 'success', 'done', 31 * self::DAY + 11700, 392, 'wiki', ['v26.10.2', 'v26.10.2', 0]],
@@ -44,7 +47,7 @@ class DemoSeeder extends Seeder
         [3, 4, 'success', 'schedule', 19, 'v26.10.1', 'v26.10.2', 6, null, false],
         [4, 2, 'success', 'schedule', 19, '1.35.0', '1.35.1', 11, null, false],
         [5, 1, 'rolled_back', 'schedule', 16, '11.5.0', '11.5.1', 14,
-            'Funktionsprüfung fehlgeschlagen: https://192.0.2.51/ antwortet mit HTTP 503 (Wartungsmodus). Snapshot wiederhergestellt.', false],
+            'Funktionsprüfung fehlgeschlagen: https://192.168.10.51/ antwortet mit HTTP 503 (Wartungsmodus). Snapshot wiederhergestellt.', false],
         [6, 3, 'success', 'manual', 23, '13.0.1', '13.0.2', 9, null, true],
         [7, 1, 'success', 'manual', 9, '11.5.1', '11.6.0', 21, null, true],
         [8, 4, 'success', 'schedule', 2, 'v26.10.2', 'v26.10.2', 4, null, true],
@@ -57,19 +60,20 @@ class DemoSeeder extends Seeder
         Settings::put('timezone', 'Europe/Berlin');
 
         $created = now()->subSeconds(46 * self::DAY + 4 * 3600);
+        $fingerprint = (new Randomizer(new Mt19937(crc32('proxapps-fingerprint'))))->getBytes(32);
         $connection = Connection::query()->forceCreate([
             'name' => 'Proxmox-Cluster Musterstadt', 'url' => DemoProxmox::URL, 'token_id' => 'pk95proxapps@pve!pk95',
             'token_secret' => '00000000-0000-4000-8000-000000000000', 'tls_mode' => 'pin', 'pool' => 'pk95-apps',
-            'fingerprint' => implode(':', str_split(strtoupper(hash('sha256', 'pk95proxapps-demo')), 2)),
-            'pin' => 'sha256//'.base64_encode(hash('sha256', 'pk95proxapps-demo', true)),
+            'fingerprint' => implode(':', str_split(strtoupper(bin2hex($fingerprint)), 2)),
+            'pin' => 'sha256//'.base64_encode($fingerprint),
             'created_at' => $created, 'updated_at' => $created,
         ]);
-        NetworkProfile::query()->forceCreate(['name' => 'Server-LAN', 'bridge' => 'vmbr0', 'cidr' => '192.0.2.0/24', 'gateway' => '192.0.2.1',
-            'dns' => '192.0.2.5', 'searchdomain' => 'example.com', 'pool_start' => '192.0.2.50', 'pool_end' => '192.0.2.99',
+        NetworkProfile::query()->forceCreate(['name' => 'Server-LAN', 'bridge' => 'vmbr0', 'cidr' => '192.168.10.0/24', 'gateway' => '192.168.10.1',
+            'dns' => '192.168.10.5', 'searchdomain' => 'muster.example', 'pool_start' => '192.168.10.50', 'pool_end' => '192.168.10.99',
             'is_default' => true, 'created_at' => $created, 'updated_at' => $created]);
-        NetworkProfile::query()->forceCreate(['name' => 'DMZ (VLAN 20)', 'bridge' => 'vmbr0', 'vlan' => 20, 'cidr' => '198.51.100.0/24',
-            'gateway' => '198.51.100.1', 'dns' => '192.0.2.5', 'searchdomain' => 'example.com', 'pool_start' => '198.51.100.10',
-            'pool_end' => '198.51.100.49', 'vmid_pattern' => '{o3}{o4:03}', 'firewall' => true, 'created_at' => $created, 'updated_at' => $created]);
+        NetworkProfile::query()->forceCreate(['name' => 'DMZ (VLAN 20)', 'bridge' => 'vmbr0', 'vlan' => 20, 'cidr' => '192.168.20.0/24',
+            'gateway' => '192.168.20.1', 'dns' => '192.168.10.5', 'searchdomain' => 'muster.example', 'pool_start' => '192.168.20.10',
+            'pool_end' => '192.168.20.49', 'vmid_pattern' => '{o3}{o4:03}', 'firewall' => true, 'created_at' => $created, 'updated_at' => $created]);
 
         $catalog = app(Catalog::class);
         foreach (self::DEPLOYMENTS as [$id, $appId, $host, $vmid, $node, $octet, $status, $step, $ago, $duration, $sub, $versions]) {
@@ -77,8 +81,8 @@ class DemoSeeder extends Seeder
             if ($app === null) {
                 continue;
             }
-            $ip = '192.0.2.'.$octet;
-            [$spec, $secrets] = $this->spec($app, $host, $vmid, $node, $ip, $sub);
+            $ip = '192.168.10.'.$octet;
+            [$spec, $secrets] = $this->spec($app, $id, $host, $vmid, $node, $ip, $sub);
             $started = now()->subSeconds($ago);
             $finished = $status === 'removed' ? now()->subSeconds(5 * 3600 + 610) : $started->copy()->addSeconds($duration);
             [$installed, $latest, $os] = $versions ?? [null, null, null];
@@ -112,20 +116,22 @@ class DemoSeeder extends Seeder
      *
      * @return array{0: array<string, mixed>, 1: array{root_password: string, params: array<string, string>}}
      */
-    private function spec(AppDefinition $app, string $host, int $vmid, string $node, string $ip, string $sub): array
+    private function spec(AppDefinition $app, int $id, string $host, int $vmid, string $node, string $ip, string $sub): array
     {
         $params = [];
         $secrets = [];
         foreach ($app->parameters as $p) {
             $key = (string) $p['key'];
             if (($p['type'] ?? '') === 'password') {
-                $secrets[$key] = self::password($host.$key);
+                $secrets[$key] = self::password($id);
 
                 continue;
             }
-            $params[$key] = in_array($key, ['ROOT_URL', 'APP_URL', 'DOMAIN', 'PUBLIC_URL'], true)
-                ? 'https://'.$sub.'.example.com'
-                : ($p['default'] ?? '');
+            $params[$key] = match ($key) {
+                'ROOT_URL', 'APP_URL', 'DOMAIN', 'PUBLIC_URL' => 'https://'.$sub.'.muster.example',
+                'TRUSTED_DOMAINS' => $sub.'.muster.example',
+                default => $p['default'] ?? '',
+            };
         }
         $spec = [
             'app_id' => $app->id, 'node' => $node, 'vmid' => $vmid, 'hostname' => $host,
@@ -133,11 +139,11 @@ class DemoSeeder extends Seeder
             'swap' => (int) ($app->resources['swap'] ?? 512), 'disk' => (int) ($app->resources['disk'] ?? 8),
             'rootfs_storage' => 'local-zfs', 'template_storage' => 'local', 'template' => 'local:vztmpl/'.DemoProxmox::TEMPLATE,
             'profile_id' => 1,
-            'net' => ['mode' => 'static', 'ip' => $ip, 'prefix' => 24, 'gateway' => '192.0.2.1', 'bridge' => 'vmbr0', 'vlan' => null,
-                'dns' => '192.0.2.5', 'searchdomain' => 'example.com', 'firewall' => false],
+            'net' => ['mode' => 'static', 'ip' => $ip, 'prefix' => 24, 'gateway' => '192.168.10.1', 'bridge' => 'vmbr0', 'vlan' => null,
+                'dns' => '192.168.10.5', 'searchdomain' => 'muster.example', 'firewall' => false],
             'unprivileged' => true, 'nesting' => true, 'onboot' => true, 'tags' => 'pk95proxapps', 'ssh_keys' => '',
             'apt_upgrade' => true, 'destroy_on_failure' => true, 'timezone' => 'Europe/Berlin', 'pool' => 'pk95-apps',
-            'params' => $params, 'subdomain' => $sub, 'proxy' => (bool) $app->proxy, 'domain' => $sub.'.example.com',
+            'params' => $params, 'subdomain' => $sub, 'proxy' => (bool) $app->proxy, 'domain' => $sub.'.muster.example',
         ];
 
         return [$spec, ['root_password' => '', 'params' => $secrets]];
@@ -185,16 +191,12 @@ class DemoSeeder extends Seeder
         }
     }
 
-    /** A made-up password, stable per deployment and parameter. */
-    private static function password(string $seed): string
+    /** A made-up password, stable per deployment: the same as in Core's demo. */
+    private static function password(int $id): string
     {
         $chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
-        $hash = hash('sha256', 'pk95proxapps-demo-'.$seed, true);
-        $out = '';
-        for ($i = 0; $i < 20; $i++) {
-            $out .= $chars[ord($hash[$i]) % strlen($chars)];
-        }
+        $rng = new Randomizer(new Mt19937(crc32('proxapps-secret-'.$id)));
 
-        return implode('-', str_split($out, 5));
+        return implode('-', array_map(fn () => implode('', array_map(fn () => $chars[$rng->getInt(0, strlen($chars) - 1)], range(1, 5))), range(1, 4)));
     }
 }

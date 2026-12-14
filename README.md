@@ -203,7 +203,8 @@ docker run --rm -p 8080:8080 -e PK95_DEMO=1 ghcr.io/philippkuhlmann/pk95-proxapp
 Anmeldung mit Benutzer `demo` und Passwort `pk95-demo-2026` (die Anmeldeseite zeigt beides an).
 
 - Die Demo zeigt einen Beispiel-Cluster „Musterstadt“ mit zwei Nodes, Netzprofilen und einigen
-  ausgerollten Apps samt Updates und Snapshots. Alle Adressen sind Beispieladressen.
+  ausgerollten Apps samt Updates und Snapshots, mit denselben Werten wie die Demo von PK95 Core
+  (Muster GmbH, LAN 192.168.10.0/24).
 - Ein Deployment legt nur einen Beispiel-Container in der Liste an; Starten, Stoppen, Updates und
   Entfernen wirken ebenfalls nur auf die Beispieldaten.
 - Nichts verlässt den Container: keine Anfrage an Proxmox, kein SSH, kein Ping ins Netz.
