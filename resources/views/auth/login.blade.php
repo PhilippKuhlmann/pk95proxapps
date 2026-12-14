@@ -6,6 +6,13 @@
 
             <x-input.fehler feld="username" art="banner" />
 
+            @if (config('pk95proxapps.demo'))
+                <p class="mb-5 rounded-md bg-cerulean-50 px-3 py-2 text-sm text-cerulean-800 dark:bg-cerulean-950 dark:text-cerulean-200" data-demo-login>
+                    Demo-Modus: Benutzer <strong>{{ \App\Demo\Demo::USERNAME }}</strong>,
+                    Passwort <strong>{{ \App\Demo\Demo::PASSWORD }}</strong>
+                </p>
+            @endif
+
             <div>
                 <x-input.feldname for="username" value="Benutzername" />
                 <x-input.text id="username" feld="username" class="mt-1.5 block w-full" type="text"

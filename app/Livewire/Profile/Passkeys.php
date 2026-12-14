@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Profile;
 
+use App\Demo\Demo;
 use Illuminate\View\View;
 use Livewire\Component;
 
@@ -14,7 +15,8 @@ class Passkeys extends Component
     public function render(): View
     {
         return view('livewire.profile.passkeys', [
-            'passkeys' => auth()->user()->passkeys()->latest('id')->get(),
+            'passkeys' => Demo::enabled() ? collect() : auth()->user()->passkeys()->latest('id')->get(),
+            'demo' => Demo::enabled(),
             'origin' => config('passkeys.allowed_origins')[0],
         ]);
     }

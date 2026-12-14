@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Demo\Demo;
+
 /**
  * TCP reachability check for apps without an HTTP interface (catalog healthcheck.tcp).
  */
@@ -22,6 +24,9 @@ class PortProbe
 
     public static function open(string $host, int $port, float $timeout = 3.0): bool
     {
+        if (Demo::enabled()) {
+            return false; // nothing leaves the demo
+        }
         $errno = 0;
         $errstr = '';
         $fp = @fsockopen(str_contains($host, ':') ? "[{$host}]" : $host, $port, $errno, $errstr, $timeout);

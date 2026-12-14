@@ -11,7 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Webauthn\Exception\WebauthnException;
 
-return Application::configure(basePath: dirname(__DIR__))
+$app = Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
@@ -43,3 +43,11 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->dontReport(WebauthnException::class);
         $exceptions->render(fn (WebauthnException $e) => response()->json(['message' => 'Der Passkey wurde nicht angenommen.'], 422));
     })->create();
+
+// Demo mode in the image (docker/entrypoint.sh): storage lives in a temporary directory, never in the
+// data volume. php-fpm starts without the environment, hence the file.
+if (is_file(__DIR__.'/cache/demo-storage')) {
+    $app->useStoragePath(trim((string) file_get_contents(__DIR__.'/cache/demo-storage')));
+}
+
+return $app;

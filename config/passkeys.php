@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Middleware\DemoLocked;
+
 /*
  * Passkeys (laravel/passkeys). A passkey belongs to one domain, the host of APP_URL, and works only
  * on exactly that address: https, or http on localhost. An IP address cannot have passkeys. The
@@ -29,7 +31,8 @@ return [
 
     // Adding and removing passkeys needs the password again (POST /profile/confirm), so an open
     // session alone cannot leave a permanent key behind.
-    'management_middleware' => ['password.confirm:profile.edit'],
+    // Demo mode: locked (403).
+    'management_middleware' => [DemoLocked::class, 'password.confirm:profile.edit'],
 
     // per client: the login page asks for options on every load (suggestions in the user name field)
     'throttle' => 'throttle:30,1',

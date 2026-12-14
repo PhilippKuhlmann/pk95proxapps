@@ -19,6 +19,14 @@ return [
     ],
 
     /*
+    | Demo mode (PK95_DEMO=1; 1, true, yes and on count): Proxmox, SSH and every other outside
+    | contact are answered inside the app with sample data (App\Demo). The image starts with a
+    | fresh database outside the data volume. Ignored under PK95 Core. Never set in production.
+    */
+    'demo' => filter_var(env('PK95_DEMO', false), FILTER_VALIDATE_BOOL)
+        && ! in_array(env('PK95_CORE_MODE'), ['1', 1, true], true),
+
+    /*
     | Directory holding the app catalog (catalog/<id>/app.yaml + install script).
     */
     'catalog_dir' => env('PK95PROXAPPS_CATALOG', env('PROXAPPS_CATALOG', base_path('catalog'))),

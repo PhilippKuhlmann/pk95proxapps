@@ -2,6 +2,8 @@
 # Smoke test of a freshly built image, run on pull requests:
 #   1. standalone: starts, /up answers, Docker reports "healthy", the first-run page and code exist
 #   2. PK95 Core mode: /core/health, /core/manifest with the service token (and 401 without)
+#   2b. demo mode: the login page shows the demo account, the sample data is there after login,
+#       and nothing was written to the data volume
 #   3. upgrade: the last release on a volume, then this image on the same volume
 # Usage: image-smoke.sh <image> <expected version> [<previous image>]
 set -euo pipefail
@@ -63,6 +65,22 @@ curl -sf -H "Authorization: Bearer $token" http://127.0.0.1:18082/core/manifest 
   | jq -e --arg v "$version" '.id == "proxapps" and .version == $v' >/dev/null
 code="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18082/core/manifest)"
 [[ "$code" == 401 ]] || { echo "Manifest ohne Token: HTTP $code" >&2; exit 1; }
+
+echo "==> Demo"
+start smoke-demo 18084 "$image" -e PK95_DEMO=1 -e APP_URL=http://127.0.0.1:18084
+wait_for http://127.0.0.1:18084/up
+jar="$(mktemp)"
+login="$(curl -sf -c "$jar" http://127.0.0.1:18084/login)"
+grep -q "pk95-demo-2026" <<<"$login" || { echo "Anmeldeseite ohne Demo-Zugang" >&2; exit 1; }
+csrf="$(grep -o 'name="_token" value="[^"]*"' <<<"$login" | head -1 | sed 's/.*value="//; s/"$//')"
+curl -sf -b "$jar" -c "$jar" -o /dev/null --data-urlencode "_token=$csrf" -d username=demo -d password=pk95-demo-2026 \
+  http://127.0.0.1:18084/login
+curl -sf -b "$jar" http://127.0.0.1:18084/deployments | grep -q "192.0.2.51" \
+  || { echo "Demo ohne Beispieldaten" >&2; exit 1; }
+rm -f "$jar"
+if docker exec smoke-demo sh -c 'ls /app/storage/database.sqlite /app/storage/app/private/app.key /app/storage/app/private/setup.token 2>/dev/null | grep -q .'; then
+  echo "Demo hat ins Volume geschrieben" >&2; exit 1
+fi
 
 if [[ -n "$previous" ]]; then
   echo "==> Update von $previous"
