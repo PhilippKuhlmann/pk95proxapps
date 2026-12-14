@@ -47,7 +47,7 @@
         <form x-show="passwortNoetig" x-cloak class="mt-4 rounded-lg border border-gray-200 p-4 dark:border-gray-700" x-on:submit.prevent="bestaetigen()" data-passkey-confirm>
             <x-input.label for="passkey-password" value="Zur Sicherheit: aktuelles Passwort" />
             <div class="mt-1 flex flex-wrap items-center gap-3">
-                <x-input.text id="passkey-password" type="password" x-ref="passwort" x-model="passwort" autocomplete="current-password" class="min-w-0 flex-1 sm:max-w-sm" />
+                <x-input.text id="passkey-password" type="password" x-ref="passwort" x-model="passwort" autocomplete="current-password" class="min-w-40 flex-1 sm:max-w-sm" />
                 <x-input.button size="feld" x-bind:disabled="busy">Bestätigen</x-input.button>
                 <x-input.button type="button" size="feld" color="gray" x-on:click="abbrechen()">Abbrechen</x-input.button>
             </div>

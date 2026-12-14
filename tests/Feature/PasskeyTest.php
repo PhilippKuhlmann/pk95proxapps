@@ -146,7 +146,7 @@ class PasskeyTest extends FeatureTestCase
         $this->get('/profile')->assertOk()->assertSee('MacBook')->assertSee('noch nicht benutzt');
         $this->post('/logout');
 
-        $this->get('/login')->assertOk()->assertSee('Mit Passkey anmelden')->assertSee('username webauthn', false);
+        $this->get('/login')->assertOk()->assertSee('Mit Passkey anmelden')->assertDontSee('username webauthn', false);
         $this->get('/apps')->assertRedirect(route('login'));
         $options = $this->getJson('/passkeys/login/options')->assertOk()->json('options');
         $this->assertArrayNotHasKey('user', $options);

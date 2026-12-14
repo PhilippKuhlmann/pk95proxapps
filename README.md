@@ -132,7 +132,7 @@ Nach der Anmeldung dieselben Seiten wie unter Core, in der eigenen Oberfläche:
 ```yaml
 services:
   proxapps:
-    image: ghcr.io/philippkuhlmann/pk95-proxapps:1.4.0
+    image: ghcr.io/philippkuhlmann/pk95-proxapps:1.4.1
     container_name: pk95-proxapps
     restart: unless-stopped
     ports:
