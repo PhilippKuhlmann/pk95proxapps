@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\CoreModeBlocksWeb;
+use App\Http\Middleware\DemoReadOnly;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\TrustProxies;
 use App\Models\User;
@@ -30,7 +31,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
         // A fresh installation has no account yet: send everybody to the first-run page.
         $middleware->redirectGuestsTo(fn () => User::query()->exists() ? route('login') : route('setup'));
         $middleware->redirectUsersTo('/');
-        $middleware->web(append: [SecurityHeaders::class]);
+        $middleware->web(append: [SecurityHeaders::class, DemoReadOnly::class]);
         // Forwarded headers only from the proxies in TRUSTED_PROXIES (read via config at request time).
         $middleware->replace(Illuminate\Http\Middleware\TrustProxies::class, TrustProxies::class);
     })

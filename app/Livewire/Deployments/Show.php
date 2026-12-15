@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Deployments;
 
+use App\Demo\DemoAllowed;
 use App\Http\Support\Format;
 use App\Jobs\CheckUpdates;
 use App\Jobs\RemoveContainer;
@@ -70,6 +71,7 @@ class Show extends Component
     }
 
     /** Called by wire:poll while the deployment is active. */
+    #[DemoAllowed('Polling: reads the deployment and new log lines.')]
     public function refreshLive(): void
     {
         $this->deployment->refresh();
@@ -185,6 +187,7 @@ class Show extends Component
         return $this->redirectRoute('deployments.index');
     }
 
+    #[DemoAllowed('Only shows or hides the made-up sample passwords.')]
     public function toggleReveal(): void
     {
         $this->showSecrets = ! $this->showSecrets;

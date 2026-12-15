@@ -2,7 +2,7 @@
 
 namespace App\Livewire\Connections;
 
-use App\Demo\Demo;
+use App\Demo\DemoAllowed;
 use App\Livewire\ConnectionStatus;
 use App\Models\Connection;
 use App\Models\Deployment;
@@ -12,6 +12,7 @@ use Livewire\Component;
 #[Title('Proxmox-Verbindungen')]
 class Index extends Component
 {
+    #[DemoAllowed('Reads the version of the sample cluster and shows it.')]
     public function test(int $id): void
     {
         $connection = Connection::query()->findOrFail($id);
@@ -27,11 +28,6 @@ class Index extends Component
 
     public function delete(int $id): void
     {
-        if (Demo::enabled()) {
-            $this->dispatch('notice', kind: 'error', text: Demo::MESSAGE);
-
-            return;
-        }
         $connection = Connection::query()->findOrFail($id);
 
         if (Deployment::query()->active()->where('connection_id', $connection->id)->exists()) {

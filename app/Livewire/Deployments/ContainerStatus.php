@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Deployments;
 
+use App\Demo\DemoAllowed;
 use App\Models\Deployment;
 use Livewire\Attributes\Lazy;
 use Livewire\Attributes\On;
@@ -26,6 +27,7 @@ class ContainerStatus extends Component
     }
 
     #[On('ct-status-refresh')]
+    #[DemoAllowed('Reads the live status of a sample container.')]
     public function load(): void
     {
         $d = $this->deployment->refresh();

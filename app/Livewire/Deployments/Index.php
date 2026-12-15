@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Deployments;
 
+use App\Demo\DemoAllowed;
 use App\Models\Deployment;
 use App\Services\Catalog\Catalog;
 use App\Services\Deploy\DeployFormService;
@@ -18,6 +19,7 @@ class Index extends Component
     #[Url(except: '')]
     public string $status = '';
 
+    #[DemoAllowed('The filter: only goes back to page 1.')]
     public function updatedStatus(): void
     {
         $this->resetPage();

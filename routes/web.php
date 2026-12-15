@@ -4,7 +4,6 @@ use App\Http\Controllers\AppIconController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\SetupController;
 use App\Http\Controllers\ProfileController;
-use App\Http\Middleware\DemoLocked;
 use App\Livewire\Apps\Deploy;
 use App\Livewire\Apps\Index as AppsIndex;
 use App\Livewire\Connections\Form as ConnectionForm;
@@ -30,8 +29,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-    Route::post('/profile', [ProfileController::class, 'update'])->middleware(DemoLocked::class)->name('profile.update');
-    Route::post('/profile/confirm', [ProfileController::class, 'confirm'])->middleware(DemoLocked::class)->name('profile.confirm');
+    Route::post('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::post('/profile/confirm', [ProfileController::class, 'confirm'])->name('profile.confirm');
 
     Route::livewire('/', Dashboard::class)->name('dashboard');
 
