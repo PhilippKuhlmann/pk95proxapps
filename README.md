@@ -132,7 +132,7 @@ Nach der Anmeldung dieselben Seiten wie unter Core, in der eigenen Oberfläche:
 ```yaml
 services:
   proxapps:
-    image: ghcr.io/philippkuhlmann/pk95-proxapps:1.6.0
+    image: ghcr.io/philippkuhlmann/pk95-proxapps:1.6.1
     container_name: pk95-proxapps
     restart: unless-stopped
     ports:
@@ -197,7 +197,7 @@ docker compose start
 Mit `PK95_DEMO=1` startet ProxApps als Demo, ganz ohne Proxmox:
 
 ```bash
-docker run --rm -p 8080:8080 -e PK95_DEMO=1 ghcr.io/philippkuhlmann/pk95-proxapps:1.6.0
+docker run --rm -p 8080:8080 -e PK95_DEMO=1 ghcr.io/philippkuhlmann/pk95-proxapps:1.6.1
 ```
 
 Anmeldung mit Benutzer `demo` und Passwort `pk95-demo-2026` (die Anmeldeseite zeigt beides an).

@@ -6,6 +6,7 @@ use App\Demo\Demo;
 use App\Demo\DemoBackend;
 use App\Demo\DemoProxmox;
 use App\Demo\DemoSshRunner;
+use App\Http\Controllers\Auth\LoginController;
 use App\Jobs\RemoveContainer;
 use App\Livewire\Connections\Form as ConnectionForm;
 use App\Livewire\Connections\Index as ConnectionsIndex;
@@ -82,6 +83,28 @@ class DemoModeTest extends FeatureTestCase
         }
         $this->get('/deployments')->assertSee('nextcloud')->assertSee('192.168.10.51')->assertSee('Immich');
         $this->get('/updates')->assertSee('11.7.0');
+    }
+
+    public function test_failed_logins_lock_only_the_own_address(): void
+    {
+        $login = fn (string $ip, string $password) => $this->withServerVariables(['REMOTE_ADDR' => $ip])
+            ->post('/login', ['username' => Demo::USERNAME, 'password' => $password]);
+
+        for ($i = 0; $i < LoginController::MAX_ATTEMPTS; $i++) {
+            $login('198.51.100.7', 'wrong')->assertSessionHasErrors(['username' => 'Benutzername oder Passwort ist falsch.']);
+        }
+        $login('198.51.100.7', Demo::PASSWORD)
+            ->assertSessionHasErrors(['username' => 'Zu viele Fehlversuche. Bitte in einigen Minuten erneut versuchen.']);
+        $this->assertGuest();
+
+        // every visitor uses the same account: another address still gets in
+        $login('203.0.113.5', Demo::PASSWORD)->assertRedirect(route('dashboard'));
+        $this->assertAuthenticated();
+
+        // and that does not lift the limit of the first one
+        $this->post('/logout');
+        $login('198.51.100.7', Demo::PASSWORD)->assertSessionHasErrors('username');
+        $this->assertGuest();
     }
 
     public function test_the_sample_cluster_answers_and_nothing_leaves(): void
