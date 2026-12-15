@@ -8,8 +8,8 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Locked in the demo: changing the password and managing passkeys (403 {"error": …} or back
- * with the message as a toast).
+ * Locked in the demo including reading: managing passkeys, whose options are a GET request
+ * (config/passkeys.php). Write requests are refused everywhere by DemoReadOnly.
  */
 class DemoLocked
 {

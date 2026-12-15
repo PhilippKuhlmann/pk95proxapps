@@ -2,7 +2,7 @@
 
 namespace App\Livewire\Connections;
 
-use App\Demo\Demo;
+use App\Demo\DemoAllowed;
 use App\Http\Support\Net;
 use App\Models\Connection;
 use App\Services\Proxmox\ProxmoxClient;
@@ -60,6 +60,7 @@ class Form extends Component
         }
     }
 
+    #[DemoAllowed('Only clears errors in the form.')]
     public function updated(string $property): void
     {
         $this->resetErrorBag($property);
@@ -71,11 +72,6 @@ class Form extends Component
 
     public function fetchFingerprint(): void
     {
-        if (Demo::enabled()) {
-            $this->dispatch('notice', kind: 'error', text: Demo::MESSAGE);
-
-            return;
-        }
         $this->fetchError = null;
         $this->fetched = '';
         $this->resetErrorBag(['url', 'fingerprint']);
@@ -97,11 +93,6 @@ class Form extends Component
 
     public function save()
     {
-        if (Demo::enabled()) {
-            $this->dispatch('notice', kind: 'error', text: Demo::MESSAGE);
-
-            return;
-        }
         $this->resetErrorBag();
         $row = $this->connectionId ? Connection::query()->findOrFail($this->connectionId) : null;
 

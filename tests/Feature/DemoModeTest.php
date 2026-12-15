@@ -6,20 +6,23 @@ use App\Demo\Demo;
 use App\Demo\DemoBackend;
 use App\Demo\DemoProxmox;
 use App\Demo\DemoSshRunner;
-use App\Livewire\Apps\Deploy;
+use App\Jobs\RemoveContainer;
 use App\Livewire\Connections\Form as ConnectionForm;
 use App\Livewire\Connections\Index as ConnectionsIndex;
 use App\Livewire\ConnectionStatus;
 use App\Livewire\Dashboard;
 use App\Livewire\Deployments\ContainerStatus;
-use App\Livewire\Deployments\Show;
 use App\Models\Connection;
 use App\Models\Deployment;
 use App\Models\User;
+use App\Services\Catalog\Catalog;
+use App\Services\Deploy\ContainerManager;
+use App\Services\Deploy\DeployFormService;
 use App\Services\Proxmox\ProxmoxException;
 use App\Services\Proxmox\Tls;
 use App\Services\Ssh\SshException;
 use App\Services\Ssh\SshRunner;
+use App\Services\Updates\UpdateService;
 use App\Support\PortProbe;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Http\Client\Factory as HttpFactory;
@@ -30,7 +33,7 @@ use Illuminate\Support\Facades\Process;
 use Livewire\Livewire;
 
 /**
- * Demo mode (PK95_DEMO=1): sample data, everything works, nothing leaves the app.
+ * Demo mode (PK95_DEMO=1): sample data, nothing leaves the app.
  */
 class DemoModeTest extends FeatureTestCase
 {
@@ -93,45 +96,29 @@ class DemoModeTest extends FeatureTestCase
         $this->assertNothingLeft();
     }
 
-    public function test_deploying_adds_a_sample_container(): void
+    /** Visitors cannot start them (DemoReadOnlyTest), but the scheduler can, and nothing real may ever run. */
+    public function test_the_demo_runners_only_touch_the_samples(): void
     {
-        $this->signInDemo();
-
-        Livewire::test(Deploy::class, ['app' => 'stirling-pdf'])
-            ->assertSet('apiError', null)
-            ->assertSet('v.node', 'pve1')
-            ->assertSet('v.ip', '192.168.10.50')
-            ->set('v.hostname', 'pdf2')
-            ->call('submit')
-            ->assertHasNoErrors();
-
-        $d = Deployment::query()->latest('id')->firstOrFail();
-        $this->assertSame(['success', 'pdf2', '192.168.10.50'], [$d->status, $d->hostname, $d->ip]);
+        $form = app(DeployFormService::class);
+        $app = app(Catalog::class)->get('stirling-pdf');
+        $spec = ['hostname' => 'pdf2', 'vmid' => 250, 'node' => 'pve1', 'net' => ['mode' => 'static', 'ip' => '192.168.10.50']]
+            + (array) Deployment::query()->find(6)->spec;
+        $values = ['connection_id' => 1, 'node' => 'pve1', 'vmid' => 250, 'hostname' => 'pdf2', 'ip' => '192.168.10.50'];
+        $d = $form->create($app, $values, $spec, ['root_password' => '', 'params' => []])->refresh();
+        $this->assertSame(['success', 'pdf2'], [$d->status, $d->hostname]);
         $this->assertTrue($d->logs()->where('message', 'like', '%Beispiel-Container%')->exists());
-        $guests = collect(Connection::query()->find(1)->client(5)->guests());
-        $this->assertSame('running', $guests->firstWhere('vmid', $d->vmid)['status']);
 
-        $this->assertNothingLeft();
-    }
-
-    public function test_container_actions_updates_and_removal_work_on_the_samples(): void
-    {
-        $this->signInDemo();
         $vault = Deployment::query()->find(2);
-
-        Livewire::test(Show::class, ['deployment' => $vault])->call('action', 'stop')->assertHasNoErrors();
+        app(ContainerManager::class)->action($vault, 'stop');
         $this->assertSame('stopped', DemoProxmox::state(202));
-        Livewire::test(Show::class, ['deployment' => $vault])->call('action', 'start');
-        $this->assertSame('running', DemoProxmox::state(202));
 
         $nextcloud = Deployment::query()->find(1);
-        Livewire::test(Show::class, ['deployment' => $nextcloud])->call('startUpdate');
+        $this->assertTrue((bool) app(UpdateService::class)->queue($nextcloud));
         $nextcloud->refresh();
         $this->assertSame(['11.7.0', 0], [$nextcloud->app_version, $nextcloud->os_updates]);
         $this->assertSame('success', $nextcloud->updateRuns()->latest('id')->value('status'));
-        Livewire::test(Show::class, ['deployment' => $nextcloud])->call('checkUpdates');
 
-        Livewire::test(Show::class, ['deployment' => $vault])->call('destroyContainer');
+        RemoveContainer::start($vault->refresh());
         $this->assertSame('removed', $vault->refresh()->status);
         $this->assertSame('destroyed', DemoProxmox::state(202));
 

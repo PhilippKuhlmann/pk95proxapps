@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Settings;
 
+use App\Demo\DemoAllowed;
 use App\Http\Support\Net;
 use App\Models\NetworkProfile;
 use App\Services\Ipam;
@@ -53,6 +54,7 @@ class ProfileForm extends Component
         }
     }
 
+    #[DemoAllowed('Only clears errors in the form.')]
     public function updated(string $property): void
     {
         $this->resetErrorBag($property);

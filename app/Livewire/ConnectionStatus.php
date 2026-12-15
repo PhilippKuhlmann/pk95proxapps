@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Demo\DemoAllowed;
 use App\Models\Connection;
 use Livewire\Attributes\Lazy;
 use Livewire\Component;
@@ -25,6 +26,7 @@ class ConnectionStatus extends Component
         $this->info = static::overview($connection);
     }
 
+    #[DemoAllowed('Reads the status of the sample cluster.')]
     public function refresh(): void
     {
         $this->info = static::overview($this->connection);

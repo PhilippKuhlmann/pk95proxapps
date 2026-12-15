@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Settings;
 
+use App\Demo\DemoAllowed;
 use App\Http\Support\Format;
 use App\Http\Support\Net;
 use App\Models\NetworkProfile;
@@ -45,6 +46,7 @@ class Index extends Component
         $this->authorized_keys = (string) ($s['authorized_keys'] ?? '');
     }
 
+    #[DemoAllowed('Only clears errors in the form.')]
     public function updated(string $property): void
     {
         $this->resetErrorBag($property);

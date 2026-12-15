@@ -14,7 +14,7 @@ use Symfony\Component\HttpFoundation\Response;
  * Demo mode (config pk95proxapps.demo, PK95_DEMO=1, ignored under PK95 Core): the app touches
  * nothing outside itself. Proxmox answers from DemoProxmox, deployments and updates run as
  * DemoDeploymentRunner / DemoUpdateRunner / DemoUpdateChecker, SSH, ping and port probes are
- * off. Changing the password, passkeys and Proxmox credentials is locked (MESSAGE).
+ * off. Visitors can look at everything but change nothing (DemoReadOnly, MESSAGE).
  */
 final class Demo
 {
@@ -42,6 +42,7 @@ final class Demo
     public static function install(): void
     {
         DemoBackend::install();
+        DemoReadOnly::install();
         // ping (Ipam) finds every address free; nothing else runs processes
         Process::fake(['*' => Process::result(exitCode: 1)]);
     }
@@ -50,7 +51,7 @@ final class Demo
     public static function refuse(): Response
     {
         $request = request();
-        if ($request->expectsJson()) {
+        if ($request->expectsJson() || $request->hasHeader('X-Livewire')) {
             return response()->json(['error' => self::MESSAGE, 'message' => self::MESSAGE], 403);
         }
 

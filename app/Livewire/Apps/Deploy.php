@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Apps;
 
+use App\Demo\DemoAllowed;
 use App\Models\Connection;
 use App\Models\Deployment;
 use App\Models\NetworkProfile;
@@ -133,6 +134,7 @@ class Deploy extends Component
 
     // -- reactions to field changes ---------------------------------------------------
 
+    #[DemoAllowed('Fills dependent form fields from the sample cluster.')]
     public function updated(string $property): void
     {
         if (! str_starts_with($property, 'v.')) {
@@ -153,6 +155,7 @@ class Deploy extends Component
         };
     }
 
+    #[DemoAllowed('Reads nodes and storages of the sample cluster into the form.')]
     public function loadNodes(bool $keep = false): void
     {
         $this->apiError = null;
@@ -289,6 +292,7 @@ class Deploy extends Component
     }
 
     /** "Nächste freie IP". */
+    #[DemoAllowed('Only fills the IP field.')]
     public function suggestIp(): void
     {
         $p = $this->staticProfile();
@@ -322,6 +326,7 @@ class Deploy extends Component
     }
 
     /** "Vorschlag" next to the VMID. */
+    #[DemoAllowed('Only fills the VMID field.')]
     public function suggestVmid(): void
     {
         try {
@@ -416,6 +421,7 @@ class Deploy extends Component
         }
     }
 
+    #[DemoAllowed('Only resets form fields.')]
     public function resetResources(): void
     {
         $r = $this->definition()->resources;
@@ -425,6 +431,7 @@ class Deploy extends Component
         }
     }
 
+    #[DemoAllowed('Only switches a form field.')]
     public function setNetMode(string $mode): void
     {
         $this->v['net_mode'] = $mode === 'dhcp' ? 'dhcp' : 'static';

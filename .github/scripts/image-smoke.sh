@@ -3,7 +3,7 @@
 #   1. standalone: starts, /up answers, Docker reports "healthy", the first-run page and code exist
 #   2. PK95 Core mode: /core/health, /core/manifest with the service token (and 401 without)
 #   2b. demo mode: the login page shows the demo account, the sample data is there after login,
-#       and nothing was written to the data volume
+#       changing something is refused, and nothing was written to the data volume
 #   3. upgrade: the last release on a volume, then this image on the same volume
 # Usage: image-smoke.sh <image> <expected version> [<previous image>]
 set -euo pipefail
@@ -77,6 +77,11 @@ curl -sf -b "$jar" -c "$jar" -o /dev/null --data-urlencode "_token=$csrf" -d use
   http://127.0.0.1:18084/login
 curl -sf -b "$jar" http://127.0.0.1:18084/deployments | grep -q "192.168.10.51" \
   || { echo "Demo ohne Beispieldaten" >&2; exit 1; }
+csrf="$(curl -sf -b "$jar" -c "$jar" http://127.0.0.1:18084/profile | grep -o 'name="_token" value="[^"]*"' | head -1 | sed 's/.*value="//; s/"$//')"
+[[ -n "$csrf" ]] || { echo "Profilseite ohne Token" >&2; exit 1; }
+code="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' -H 'Accept: application/json' --data-urlencode "_token=$csrf" \
+  -d password=changed-in-demo http://127.0.0.1:18084/profile)"
+[[ "$code" == 403 ]] || { echo "Änderung in der Demo: HTTP $code statt 403" >&2; exit 1; }
 rm -f "$jar"
 if docker exec smoke-demo sh -c 'ls /app/storage/database.sqlite /app/storage/app/private/app.key /app/storage/app/private/setup.token 2>/dev/null | grep -q .'; then
   echo "Demo hat ins Volume geschrieben" >&2; exit 1
