@@ -247,3 +247,10 @@ php artisan test
   nicht abbrechen.
 - Neue Katalog-Apps: [docs/eigene-apps.md](docs/eigene-apps.md). Die CI prüft alle Skripte mit shellcheck
   und rollt einen Teil der Apps in einem Smoke-Test aus (`.github/workflows/catalog.yml`).
+
+## Lizenz
+
+PK95 ProxApps ist freie Software unter der [GNU Affero General Public License, Version 3](LICENSE)
+(AGPL-3.0-only), Copyright © 2026 Philipp Kuhlmann. Du darfst es nutzen, ändern und weitergeben. Gibst du es weiter
+oder bietest du eine geänderte Version über ein Netzwerk an, gehört der Quellcode unter derselben Lizenz dazu.
+Mitgelieferte Bibliotheken, Schriften und Daten behalten ihre eigenen Lizenzen.
