@@ -5,7 +5,7 @@ import { registerPasskeys } from './passkeys';
  * ProxApps UI behaviour. Alpine comes with the standard Livewire bundle, so everything
  * here is registered on 'alpine:init' (this module runs before Livewire starts Alpine).
  * Theme toggle, tooltips, confirm dialog, form dialogs, toasts and combobox come from the
- * PK95 UI kit: resources/ui-kit/pk95.js is a copy of ui-kit/src/pk95.js of PK95 Core v1.35.0.
+ * PK95 UI kit: resources/ui-kit/pk95.js is a copy of ui-kit/src/pk95.js of PK95 Core v1.42.1.
  */
 
 // wire:navigate copies the <html> attributes of the new page, which drops "dark": apply the

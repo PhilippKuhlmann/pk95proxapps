@@ -195,6 +195,7 @@ textarea::placeholder {
     box-shadow: 0 1px 3px rgb(0 0 0 / 0.15);
     animation: loading-in 150ms ease-out both, loading-spin 700ms linear infinite;
   }
+  .loading-area.loading-quiet[aria-busy="true"]::after { content: none; }
   .dark .loading-area[aria-busy="true"]::after {
     border-color: var(--color-gray-600);
     border-top-color: var(--color-cerulean-400);
