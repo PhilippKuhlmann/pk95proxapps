@@ -50,7 +50,9 @@ start smoke-standalone 18081 "$image" -e APP_URL=http://127.0.0.1:18081
 wait_for http://127.0.0.1:18081/up
 page="$(curl -sfL http://127.0.0.1:18081/)"
 grep -q "PK95 ProxApps" <<<"$page" || { echo "Startseite ohne Titel" >&2; exit 1; }
-docker logs smoke-standalone 2>&1 | grep -q '==> Einrichtungscode: '
+# no "| grep -q" in this script: it closes the pipe early, which pipefail then reports as a failure
+logs="$(docker logs smoke-standalone 2>&1)"
+grep -q '==> Einrichtungscode: ' <<<"$logs" || { echo "Kein Einrichtungscode im Log" >&2; exit 1; }
 for plan in proxapps proxapps-dark; do
   type="$(curl -sf -o /dev/null -w '%{http_code} %{content_type}' "http://127.0.0.1:18081/ui/plans/$plan.svg" || true)"
   [[ "$type" == "200 image/svg+xml"* ]] || { echo "Grafik $plan.svg: $type" >&2; exit 1; }
@@ -77,12 +79,12 @@ wait_for http://127.0.0.1:18084/up
 jar="$(mktemp)"
 login="$(curl -sf -c "$jar" http://127.0.0.1:18084/login)"
 grep -q "pk95-demo-2026" <<<"$login" || { echo "Anmeldeseite ohne Demo-Zugang" >&2; exit 1; }
-csrf="$(grep -o 'name="_token" value="[^"]*"' <<<"$login" | head -1 | sed 's/.*value="//; s/"$//')"
+csrf="$(grep -o 'name="_token" value="[^"]*"' <<<"$login" | sed -n '1{s/.*value="//; s/"$//; p;}')"
 curl -sf -b "$jar" -c "$jar" -o /dev/null --data-urlencode "_token=$csrf" -d username=demo -d password=pk95-demo-2026 \
   http://127.0.0.1:18084/login
-curl -sf -b "$jar" http://127.0.0.1:18084/deployments | grep -q "192.168.10.51" \
-  || { echo "Demo ohne Beispieldaten" >&2; exit 1; }
-csrf="$(curl -sf -b "$jar" -c "$jar" http://127.0.0.1:18084/profile | grep -o 'name="_token" value="[^"]*"' | head -1 | sed 's/.*value="//; s/"$//')"
+page="$(curl -sf -b "$jar" http://127.0.0.1:18084/deployments)"
+grep -q "192.168.10.51" <<<"$page" || { echo "Demo ohne Beispieldaten" >&2; exit 1; }
+csrf="$(curl -sf -b "$jar" -c "$jar" http://127.0.0.1:18084/profile | grep -o 'name="_token" value="[^"]*"' | sed -n '1{s/.*value="//; s/"$//; p;}')"
 [[ -n "$csrf" ]] || { echo "Profilseite ohne Token" >&2; exit 1; }
 code="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' -H 'Accept: application/json' --data-urlencode "_token=$csrf" \
   -d password=changed-in-demo http://127.0.0.1:18084/profile)"
