@@ -3,20 +3,22 @@
     background, card, drawing-style title block, wordmark.
     $kopf names the sheet in the title block; the version stands on the right.
     name/version/logo: the standalone interface of an app (UI kit) shows its own name,
-    version and logo; the card stands centred, without the PK95 network plan.
+    version and logo, without the PK95 network plan. bild is the path of its own drawing without
+    the ending (/ui/plans/proxapps → proxapps.svg and proxapps-dark.svg, files of the UI kit), shown
+    next to the card from lg on; without it the card stands centred.
 --}}
-@props(['kopf', 'name' => 'PK95 ProxApps', 'version' => null, 'logo' => null])
+@props(['kopf', 'name' => 'PK95 ProxApps', 'version' => null, 'logo' => null, 'bild' => null])
 
-<div class="relative grid min-h-screen items-center gap-10 overflow-hidden px-5 py-16 sm:px-10
+<div @class(['relative grid min-h-screen items-center gap-10 overflow-hidden px-5 py-16 sm:px-10
             lg:px-12 xl:gap-12 xl:px-16 bg-linear-to-b from-chathams-blue-50 to-chathams-blue-100
-            dark:from-gray-900 dark:to-cerulean-950">
+            dark:from-gray-900 dark:to-cerulean-950', 'lg:grid-cols-[26rem_1fr]' => $bild])>
 
     {{-- graph paper, very subdued --}}
     <div class="netzplan-raster pointer-events-none absolute inset-0 opacity-60
                 text-chathams-blue-100 dark:text-cerulean-950"></div>
 
-    <div class="relative z-10 mx-auto w-full max-w-md rounded-lg border border-chathams-blue-200 bg-white shadow-xl
-                dark:border-gray-700 dark:bg-gray-800">
+    <div @class(['relative z-10 mx-auto w-full max-w-md rounded-lg border border-chathams-blue-200 bg-white shadow-xl
+                dark:border-gray-700 dark:bg-gray-800', 'lg:mx-0' => $bild])>
 
         <div class="flex items-center justify-between gap-4 border-b border-chathams-blue-100 px-6 py-3
                     font-mono text-[11px] uppercase tracking-[0.15em] text-gray-500
@@ -50,4 +52,11 @@
             </div>
         @endisset
     </div>
+
+    @if ($bild)
+        <img src="{{ asset($bild.'.svg') }}" alt="" loading="lazy" width="760" height="596"
+            class="pointer-events-none relative hidden h-auto max-h-[82vh] w-full lg:block lg:dark:hidden" />
+        <img src="{{ asset($bild.'-dark.svg') }}" alt="" loading="lazy" width="760" height="596"
+            class="pointer-events-none relative hidden h-auto max-h-[82vh] w-full lg:dark:block" />
+    @endif
 </div>

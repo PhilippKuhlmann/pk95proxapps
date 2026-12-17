@@ -1,5 +1,5 @@
 <x-layouts::guest title="Anmeldung">
-    <x-anmeldeblatt kopf="Anmeldung">
+    <x-anmeldeblatt kopf="Anmeldung" bild="ui/plans/proxapps">
 
         <form method="POST" action="{{ route('login.store') }}">
             @csrf

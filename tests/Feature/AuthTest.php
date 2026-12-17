@@ -199,6 +199,23 @@ class AuthTest extends FeatureTestCase
         $this->assertGuest();
     }
 
+    public function test_login_shows_the_drawing_for_light_and_dark(): void
+    {
+        $this->get('/setup')->assertOk()->assertDontSee('/ui/plans/', false);
+        User::factory()->create();
+        $page = $this->get('/login')->assertOk();
+
+        foreach (['proxapps', 'proxapps-dark'] as $plan) {
+            $page->assertSee('src="'.asset("ui/plans/{$plan}.svg").'"', false);
+            // a static file in public/: the web server sends it without a login (image-smoke.sh checks status and type)
+            $file = public_path("ui/plans/{$plan}.svg");
+            $this->assertSame('image/svg+xml', mime_content_type($file));
+            // works as <img> under img-src 'self': nothing is loaded from elsewhere
+            $this->assertDoesNotMatchRegularExpression('~<script|<image|(href|src)=|url\((?!["\']?#)|@import~i', (string) file_get_contents($file));
+        }
+        $this->assertSame(['proxapps-dark.svg', 'proxapps.svg'], array_map(basename(...), glob(public_path('ui/plans/*'))));
+    }
+
     public function test_login_is_rate_limited_per_ip(): void
     {
         User::factory()->create(['username' => 'admin', 'password' => 'correct-horse']);

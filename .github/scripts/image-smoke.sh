@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Smoke test of a freshly built image, run on pull requests:
-#   1. standalone: starts, /up answers, Docker reports "healthy", the first-run page and code exist
+#   1. standalone: starts, /up answers, Docker reports "healthy", the first-run page and code exist,
+#      the drawings of the login page are served without a login as image/svg+xml
 #   2. PK95 Core mode: /core/health, /core/manifest with the service token (and 401 without)
 #   2b. demo mode: the login page shows the demo account, the sample data is there after login,
 #       changing something is refused, and nothing was written to the data volume
@@ -50,6 +51,10 @@ wait_for http://127.0.0.1:18081/up
 page="$(curl -sfL http://127.0.0.1:18081/)"
 grep -q "PK95 ProxApps" <<<"$page" || { echo "Startseite ohne Titel" >&2; exit 1; }
 docker logs smoke-standalone 2>&1 | grep -q '==> Einrichtungscode: '
+for plan in proxapps proxapps-dark; do
+  type="$(curl -sf -o /dev/null -w '%{http_code} %{content_type}' "http://127.0.0.1:18081/ui/plans/$plan.svg" || true)"
+  [[ "$type" == "200 image/svg+xml"* ]] || { echo "Grafik $plan.svg: $type" >&2; exit 1; }
+done
 for _ in $(seq 1 30); do
   health="$(docker inspect --format '{{.State.Health.Status}}' smoke-standalone)"
   [[ "$health" == healthy ]] && break
