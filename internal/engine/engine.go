@@ -51,8 +51,15 @@ type Upstream struct {
 func (e *Upstream) Error() string { return e.Message }
 func (e *Upstream) Unwrap() error { return e.cause }
 
+// FromProxmox marks an error of the client for Proxmox as such.
+func FromProxmox(err error) error { return upstream(err) }
+
 // upstream marks an error of the client; others stay what they are.
 func upstream(err error) error {
+	var known *Upstream
+	if errors.As(err, &known) {
+		return err
+	}
 	var p *proxmox.Error
 	if errors.As(err, &p) {
 		return &Upstream{Message: p.Message, cause: err}

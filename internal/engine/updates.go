@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -70,6 +71,17 @@ func (e *Engine) RollbackActive(ctx context.Context, deployment int64) (bool, er
 		}
 	}
 	return false, nil
+}
+
+// Updating says whether anything about updates is going on: an update, a rollback or the search.
+func (e *Engine) Updating(ctx context.Context) (bool, error) {
+	if busy, err := e.Store.UpdateActive(ctx, 0); busy || err != nil {
+		return busy, err
+	}
+	waiting, running, err := e.Jobs.All(ctx)
+	return slices.ContainsFunc(append(waiting, running...), func(j jobs.Job) bool {
+		return j.Kind == "CheckUpdates" || j.Kind == "RollbackUpdate"
+	}), err
 }
 
 // Check looks for updates in the background: of one container or (0) of all.
