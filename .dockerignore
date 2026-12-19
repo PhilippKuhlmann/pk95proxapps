@@ -2,12 +2,9 @@
 .env
 node_modules
 vendor
+tests
 public/build
 public/hot
-storage/logs/*
-storage/framework/cache/data/*
-storage/framework/sessions/*
-storage/framework/views/*
-storage/app/private/*
+storage
 database/database.sqlite
 bootstrap/cache/*.php

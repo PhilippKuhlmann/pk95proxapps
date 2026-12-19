@@ -12,6 +12,24 @@ permissions:
   packages: write
 
 jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      # The program carries the Vite build (public/build).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci && npm run build
+      - run: test -z "$(gofmt -l main.go internal)"
+      - run: go vet ./...
+      - run: go test -race ./...
+
+  # The PHP code of 1.x, as long as it lies here.
   test:
     runs-on: ubuntu-latest
     steps:
@@ -34,7 +52,7 @@ jobs:
   # Pull requests build the image too (without login or push), start it and check it,
   # so a broken Dockerfile or entrypoint shows before the release tag.
   image:
-    needs: test
+    needs: [go, test]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

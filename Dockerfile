@@ -1,11 +1,4 @@
-# ProxApps – one container with nginx, php-fpm and the queue worker (supervisord),
-# modelled on the DokuVault image: "docker run" and it works.
-
-# ---------------------------------------------------------------- PHP packages
-FROM --platform=$BUILDPLATFORM composer:2.8 AS vendor
-WORKDIR /app
-COPY composer.json composer.lock ./
-RUN composer install --no-interaction --prefer-dist --no-dev --no-scripts --no-autoloader
+# PK95 ProxApps – one program in one container: "docker run" and it works.
 
 # ------------------------------------------------------------------- Frontend
 FROM --platform=$BUILDPLATFORM node:22-alpine AS frontend
@@ -13,51 +6,42 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY resources resources
-COPY app/Livewire app/Livewire
+COPY internal internal
 COPY vite.config.js .gitignore ./
 RUN npm run build
 
-# -------------------------------------------------------------------- Runtime
-FROM php:8.4-fpm-alpine
-
-RUN apk add --no-cache nginx supervisor iputils-ping sqlite tzdata \
-    && docker-php-ext-enable opcache \
-    && docker-php-ext-install -j1 pcntl
-
-WORKDIR /app
-
-COPY --from=vendor /app/vendor vendor
-COPY . .
+# -------------------------------------------------------------------- Program
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS program
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY main.go ./
+COPY internal internal
+COPY catalog catalog
+COPY resources/provisioning resources/provisioning
+COPY public public
 COPY --from=frontend /app/public/build public/build
+ARG TARGETOS TARGETARCH
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /pk95proxapps .
 
-COPY --from=composer:2.8 /usr/bin/composer /usr/bin/composer
-RUN composer dump-autoload --optimize --no-interaction --no-scripts \
-    && rm -f /usr/bin/composer bootstrap/cache/*.php \
-    && rm -rf storage/logs/* storage/framework/cache/data/* storage/framework/sessions/* storage/framework/views/* \
-    && chown -R www-data:www-data storage bootstrap/cache
+# -------------------------------------------------------------------- Runtime
+FROM alpine:3.25
 
-COPY docker/nginx.conf /etc/nginx/nginx.conf
-COPY docker/supervisord.conf /etc/supervisord.conf
-COPY docker/php.ini /usr/local/etc/php/conf.d/pk95proxapps.ini
-RUN mkdir -p /run/nginx /var/lib/nginx/tmp && chown -R www-data:www-data /var/lib/nginx
+# 82 is the www-data of the images before 2.0: their volumes belong to it, and the way back stays open.
+RUN apk add --no-cache ca-certificates iputils-ping su-exec tzdata \
+    && adduser -u 82 -D -S -H -G www-data www-data
 
+COPY --from=program /pk95proxapps /usr/local/bin/pk95proxapps
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint
-RUN chmod +x /usr/local/bin/entrypoint
+RUN chmod +x /usr/local/bin/entrypoint && mkdir -p /app/storage && chown www-data:www-data /app/storage
+WORKDIR /app
 
 # Release version, set by CI from the git tag (v1.2.3 → 1.2.3); reported by /core/manifest.
 ARG VERSION=1.0.0
 LABEL org.opencontainers.image.version=$VERSION
 
 ENV PK95PROXAPPS_VERSION=$VERSION \
-    APP_ENV=production \
-    APP_DEBUG=false \
-    LOG_CHANNEL=stderr \
-    DB_CONNECTION=sqlite \
     DB_DATABASE=/app/storage/database.sqlite \
-    SESSION_DRIVER=database \
-    QUEUE_CONNECTION=database \
-    DB_QUEUE_RETRY_AFTER=7600 \
-    CACHE_STORE=database \
     SESSION_LIFETIME=720
 
 VOLUME ["/app/storage"]
