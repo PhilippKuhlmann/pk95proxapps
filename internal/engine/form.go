@@ -588,6 +588,7 @@ func (e *Engine) Deploy(ctx context.Context, app *catalog.App, f *Form) (int64, 
 	if err != nil {
 		return 0, err
 	}
+	e.forgetIPs(d.ConnectionID) // the next form shall not offer this address
 	e.Jobs.Wake()
 	return d.ID, nil
 }

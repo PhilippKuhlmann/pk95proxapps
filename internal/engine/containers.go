@@ -228,7 +228,27 @@ var actionWait = 20 * time.Second
 func (e *Engine) Acting(id int64) string {
 	e.acting.Lock()
 	defer e.acting.Unlock()
-	return e.acting.name[id]
+	if name := e.acting.name[id]; name != queueing {
+		return name
+	}
+	return ""
+}
+
+// queueing stands in the place of an action while a removal, an update or a rollback is being queued, so
+// that no action starts between the look and the entry.
+const queueing = "-"
+
+func busy() error {
+	return &Conflict{"Für diesen Container läuft gerade eine Aktion, ein Update oder ein Rollback."}
+}
+
+// alone runs queue unless an action runs for the deployment, and keeps new ones away meanwhile.
+func (e *Engine) alone(id int64, queue func() error) error {
+	if !e.startActing(id, queueing) {
+		return busy()
+	}
+	defer e.stopActing(id)
+	return queue()
 }
 
 func (e *Engine) startActing(id int64, action string) bool {
@@ -252,16 +272,8 @@ func (e *Engine) Action(ctx context.Context, id int64, action string) (bool, err
 	if !slices.Contains(proxmox.Actions, action) {
 		return false, &Invalid{Message: "Aktion nicht möglich."}
 	}
-	d, err := e.Store.Deployment(ctx, id)
-	if err != nil {
-		return false, err
-	}
-	if !d.CanManage() {
-		return false, &Conflict{"Aktion nicht möglich."}
-	}
-	busy := &Conflict{"Für diesen Container läuft gerade eine Aktion, ein Update oder ein Rollback."}
 	if !e.startActing(id, action) {
-		return false, busy
+		return false, busy()
 	}
 	handedOver := false
 	defer func() {
@@ -269,9 +281,16 @@ func (e *Engine) Action(ctx context.Context, id int64, action string) (bool, err
 			e.stopActing(id)
 		}
 	}()
+	d, err := e.Store.Deployment(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	if !d.CanManage() {
+		return false, &Conflict{"Aktion nicht möglich."}
+	}
 	if updating, err := e.updateOrRollback(ctx, id); updating || err != nil {
 		if err == nil {
-			err = busy
+			err = busy()
 		}
 		return false, err
 	}
@@ -353,8 +372,12 @@ func (e *Engine) Passwords(d *store.Deployment) (Passwords, error) {
 
 // ---- removing --------------------------------------------------------------------------------
 
-// Remove queues the removal of a container.
+// Remove queues the removal of a container, unless something else is done with it.
 func (e *Engine) Remove(ctx context.Context, id int64) error {
+	return e.alone(id, func() error { return e.queueRemoval(ctx, id) })
+}
+
+func (e *Engine) queueRemoval(ctx context.Context, id int64) error {
 	d, err := e.Store.Deployment(ctx, id)
 	if err != nil {
 		return err
@@ -362,6 +385,12 @@ func (e *Engine) Remove(ctx context.Context, id int64) error {
 	refused := &Conflict{"Container kann gerade nicht entfernt werden."}
 	if !d.CanManage() {
 		return refused
+	}
+	if updating, err := e.updateOrRollback(ctx, id); updating || err != nil {
+		if err == nil {
+			err = busy()
+		}
+		return err
 	}
 	// no event: a state on the way to the removal is no new result of the deployment
 	ok, err := e.Store.SetDeploymentFrom(ctx, id, d.Status, store.Fields{"status": store.Removing, "step": "r_check",

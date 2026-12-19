@@ -481,6 +481,13 @@ func TestFormFromNewToDeployment(t *testing.T) {
 		t.Error("nicht eingeplant")
 	}
 
+	// the next form does not offer the address that has just been given away
+	taken := v.reload(&store.Deployment{ID: int64(out.Int("id"))}).IP
+	next := v.call("POST", path, doc.Doc{"values": values, "action": "suggest_ip"}, 200).Sub("values").Str("ip")
+	if taken == "" || next == "" || next == taken {
+		t.Errorf("vergeben %q, danach vorgeschlagen %q", taken, next)
+	}
+
 	copied := v.call("POST", path, doc.Doc{"from": out.Int("id")}, 200)
 	v.is("cloned_from", copied.Int("cloned_from"), out.Int("id"))
 	v.is("unbekannte Vorlage", v.call("POST", path, doc.Doc{"from": 999}, 200).Has("cloned_from"), false)
@@ -782,6 +789,9 @@ func TestRollback(t *testing.T) {
 	v.is("active", v.call("GET", "/api/updates", nil, 200).Bool("active"), true)
 	v.call("POST", at(d, "/rollback"), doc.Doc{"run_id": run.ID}, 409)
 	v.is("nicht doppelt", v.queued("RollbackUpdate"), 1)
+	v.call("POST", at(d, "/update"), nil, 409)
+	v.call("POST", at(d, "/remove"), nil, 409)
+	v.call("POST", at(d, "/action"), doc.Doc{"action": "stop"}, 409)
 }
 
 // ---- connections, profiles, settings ---------------------------------------------------------

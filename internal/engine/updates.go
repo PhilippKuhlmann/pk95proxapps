@@ -118,7 +118,15 @@ func (e *Engine) Check(ctx context.Context, id int64) error {
 }
 
 // Update queues an update. Never two at once for the same container.
-func (e *Engine) Update(ctx context.Context, d *store.Deployment, trigger string) (*store.Run, error) {
+func (e *Engine) Update(ctx context.Context, d *store.Deployment, trigger string) (r *store.Run, err error) {
+	err = e.alone(d.ID, func() error {
+		r, err = e.queueUpdate(ctx, d, trigger)
+		return err
+	})
+	return r, err
+}
+
+func (e *Engine) queueUpdate(ctx context.Context, d *store.Deployment, trigger string) (*store.Run, error) {
 	if !d.Managed() {
 		return nil, &Conflict{noUpdate}
 	}
@@ -165,7 +173,15 @@ func (e *Engine) UpdateAll(ctx context.Context) (int, error) {
 }
 
 // Rollback queues the way back to the snapshot from before an update of a deployment.
-func (e *Engine) Rollback(ctx context.Context, deployment, run int64) (*store.Run, error) {
+func (e *Engine) Rollback(ctx context.Context, deployment, run int64) (r *store.Run, err error) {
+	err = e.alone(deployment, func() error {
+		r, err = e.queueRollback(ctx, deployment, run)
+		return err
+	})
+	return r, err
+}
+
+func (e *Engine) queueRollback(ctx context.Context, deployment, run int64) (*store.Run, error) {
 	r, err := e.Store.Run(ctx, run)
 	if err != nil {
 		return nil, err

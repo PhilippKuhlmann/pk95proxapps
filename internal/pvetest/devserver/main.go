@@ -11,12 +11,14 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"pk95proxapps/internal/catalog"
 	"pk95proxapps/internal/config"
@@ -81,13 +83,17 @@ func main() {
 
 	log := slog.Default()
 	e := engine.New(s, jobs.New(s, log), catalog.New(os.DirFS(apps), true), cfg, log)
-	pve := sample(t, s, conn)
+	pve, back, stopping := sample(t, s, conn)
 	e.Transport, e.HTTP = pve, &http.Client{Transport: pve}
 	e.Ping = func(context.Context, string) bool { return false }
 	e.Inspect = func(_ context.Context, url string) (proxmox.Certificate, error) {
 		address, err := proxmox.NormalizeURL(url)
 		return proxmox.Certificate{URL: address, Fingerprint: pvetest.Fingerprint, Pin: conn.Pin}, err
 	}
+	if _, err := e.Rollback(context.Background(), back.DeploymentID, back.ID); err != nil { // waits like every job here
+		t.Fatal(err)
+	}
+	go shuttingDown(e, stopping)
 	server, err := web.New(e, os.DirFS("public"))
 	if err != nil {
 		t.Fatal(err)
@@ -96,8 +102,22 @@ func main() {
 	t.Fatal(http.ListenAndServe(cfg.Listen, server.Handler()))
 }
 
-// sample adds a deployment in every state, with updates and protocols.
-func sample(t tb, s *store.Store, c *store.Connection) *pvetest.Cluster {
+// shuttingDown keeps an action running for a deployment: each one is given up after three minutes.
+func shuttingDown(e *engine.Engine, id int64) {
+	for {
+		_, err := e.Action(context.Background(), id, "shutdown")
+		var busy *engine.Conflict
+		if err != nil && !errors.As(err, &busy) {
+			e.Log.Warn("Beispielaktion", "error", err)
+			return
+		}
+		time.Sleep(time.Second)
+	}
+}
+
+// sample adds a deployment in every state, with updates and protocols. It returns the update one of them
+// shall go back from and the deployment that shall shut down.
+func sample(t tb, s *store.Store, c *store.Connection) (*pvetest.Cluster, *store.Run, int64) {
 	ctx, pve := context.Background(), pvetest.New()
 	done := func(more store.Fields) store.Fields {
 		f := pvetest.Finished()
@@ -129,7 +149,18 @@ func sample(t tb, s *store.Store, c *store.Connection) *pvetest.Cluster {
 	if err := s.AddLog(ctx, running.ID, 0, "info", "base", "Grundeinrichtung läuft."); err != nil {
 		t.Fatal(err)
 	}
-	for _, d := range []*store.Deployment{current, old} {
+	// one that is being removed, one that goes back to its snapshot and one that shuts down
+	going := pvetest.Deployment(t, s, c.ID, 2060, done(store.Fields{"hostname": "geht", "ip": "192.0.2.60", "status": store.Removing, "step": "r_stop"}))
+	restored := pvetest.Deployment(t, s, c.ID, 2061, done(store.Fields{"hostname": "zurueck", "ip": "192.0.2.61", "app_version": "v0.108.0"}))
+	stopping := pvetest.Deployment(t, s, c.ID, 2062, done(store.Fields{"hostname": "faehrt-runter", "ip": "192.0.2.62"}))
+	for _, l := range [][2]string{{"r_check", "Entfernen von Container 2060 eingeplant."}, {"r_stop", "Stoppe Container 2060 …"}} {
+		if err := s.AddLog(ctx, going.ID, 0, "info", l[0], l[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	back := pvetest.Run(t, s, restored.ID, store.Fields{"status": store.Success, "step": "done", "from_version": "v0.107.0", "to_version": "v0.108.0",
+		"snapshot": "pa-update-2", "snapshot_exists": true, "started_at": "2026-12-01 03:00:00", "finished_at": "2026-12-01 03:04:00"})
+	for _, d := range []*store.Deployment{current, old, restored, stopping} {
 		path := fmt.Sprintf("GET /nodes/pve1/lxc/%d/", d.VMID)
 		pve.Set(path+"status/current", pvetest.M{"status": "running", "uptime": 86400, "mem": 180 << 20, "maxmem": 512 << 20, "cpu": 0.03, "cpus": 1})
 		pve.Set(path+"config", pvetest.M{"hostname": d.Hostname, "tags": fmt.Sprintf("pk95proxapps;pk95proxapps-d%d", d.ID)})
@@ -138,5 +169,6 @@ func sample(t tb, s *store.Store, c *store.Connection) *pvetest.Cluster {
 				fmt.Sprintf("UPID:pve1:0001:0:0:vz%s:%d:proxapps@pve!deploy:", action, d.VMID), "OK")
 		}
 	}
-	return pve
+	pve.Set("GET /nodes/pve1/tasks/UPID:pve1:0001:0:0:vzshutdown:2062:proxapps@pve!deploy:/status", pvetest.M{"status": "running"})
+	return pve, back, stopping.ID
 }

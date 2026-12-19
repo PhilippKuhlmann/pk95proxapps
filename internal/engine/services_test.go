@@ -359,6 +359,15 @@ func TestAction(t *testing.T) {
 	}
 	_, err = v.Action(ctx, d.ID, "start")
 	conflict(t, err, busy)
+	done := pvetest.Run(t, v.Store, d.ID, store.Fields{"status": store.Success, "snapshot": "s", "snapshot_exists": true})
+	_, err = v.Update(ctx, v.reload(d), "manual")
+	conflict(t, err, busy)
+	_, err = v.Rollback(ctx, d.ID, done.ID)
+	conflict(t, err, busy)
+	conflict(t, v.Remove(ctx, d.ID), busy)
+	if v.Acting(d.ID) != "stop" {
+		t.Error("eine Ablehnung beendet die Aktion")
+	}
 	close(release)
 	v.Wait()
 	if v.Acting(d.ID) != "" {
@@ -367,6 +376,7 @@ func TestAction(t *testing.T) {
 	run := pvetest.Run(t, v.Store, d.ID, nil)
 	_, err = v.Action(ctx, d.ID, "start")
 	conflict(t, err, busy)
+	conflict(t, v.Remove(ctx, d.ID), busy)
 	if err := v.Store.SetRun(ctx, run.ID, store.Fields{"status": store.Failed}); err != nil {
 		t.Fatal(err)
 	}
