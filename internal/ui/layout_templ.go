@@ -977,7 +977,7 @@ func toastClose() templ.Component {
 }
 
 // confirmDialog asks before destructive actions, driven by Alpine.store('confirm'). Cancel gets the
-// focus: whoever dismisses it with the keyboard must not delete anything. Only its buttons close it.
+// focus: whoever dismisses it with the keyboard must not delete anything. Escape and a click next to it do the same.
 func confirmDialog() templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -995,7 +995,7 @@ func confirmDialog() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 67, "<div x-data x-show=\"$store.confirm.open\" x-cloak class=\"fixed inset-0 z-[60] flex items-center justify-center p-4\"><div x-show=\"$store.confirm.open\" x-transition.opacity.duration.150ms aria-hidden=\"true\" class=\"absolute inset-0 bg-gray-900/60 dark:bg-black/70\"></div><div x-show=\"$store.confirm.open\" x-transition:enter=\"ease-out duration-150\" x-transition:enter-start=\"opacity-0 scale-95\" x-transition:enter-end=\"opacity-100 scale-100\" x-transition:leave=\"ease-in duration-100\" x-transition:leave-start=\"opacity-100 scale-100\" x-transition:leave-end=\"opacity-0 scale-95\" role=\"dialog\" aria-modal=\"true\" x-bind:aria-label=\"$store.confirm.title\" class=\"relative w-full max-w-md rounded-lg border border-gray-200 bg-white shadow-xl dark:border-gray-700 dark:bg-gray-800\"><div class=\"flex gap-4 p-6\"><span x-bind:class=\"$store.confirm.tone === 'blue' ? 'bg-cerulean-100 text-cerulean-600 dark:bg-cerulean-900 dark:text-cerulean-300' : 'bg-red-100 text-red-600 dark:bg-red-900 dark:text-red-400'\" class=\"flex h-10 w-10 shrink-0 items-center justify-center rounded-full\" aria-hidden=\"true\"><template x-if=\"$store.confirm.tone === 'blue'\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 67, "<div x-data x-show=\"$store.confirm.open\" x-cloak x-on:keydown.escape.window=\"$store.confirm.cancel()\" class=\"fixed inset-0 z-[60] flex items-center justify-center p-4\"><div x-show=\"$store.confirm.open\" x-transition.opacity.duration.150ms x-on:click=\"$store.confirm.cancel()\" aria-hidden=\"true\" class=\"absolute inset-0 bg-gray-900/60 dark:bg-black/70\"></div><div x-show=\"$store.confirm.open\" x-transition:enter=\"ease-out duration-150\" x-transition:enter-start=\"opacity-0 scale-95\" x-transition:enter-end=\"opacity-100 scale-100\" x-transition:leave=\"ease-in duration-100\" x-transition:leave-start=\"opacity-100 scale-100\" x-transition:leave-end=\"opacity-0 scale-95\" role=\"dialog\" aria-modal=\"true\" x-bind:aria-label=\"$store.confirm.title\" class=\"relative w-full max-w-md rounded-lg border border-gray-200 bg-white shadow-xl dark:border-gray-700 dark:bg-gray-800\"><div class=\"flex gap-4 p-6\"><span x-bind:class=\"$store.confirm.tone === 'blue' ? 'bg-cerulean-100 text-cerulean-600 dark:bg-cerulean-900 dark:text-cerulean-300' : 'bg-red-100 text-red-600 dark:bg-red-900 dark:text-red-400'\" class=\"flex h-10 w-10 shrink-0 items-center justify-center rounded-full\" aria-hidden=\"true\"><template x-if=\"$store.confirm.tone === 'blue'\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

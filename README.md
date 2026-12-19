@@ -232,16 +232,19 @@ Betrieb ohne Core bleiben sie leer.
 
 ## Entwicklung
 
-Laravel 13, Livewire 4, Tailwind 4 (Vite), SQLite und Queue-Worker. Im Image laufen nginx, php-fpm und
-die Worker unter supervisord.
+Ein Programm in Go mit [templ](https://templ.guide)-Vorlagen, Tailwind 4 (Vite) und SQLite. Die Seiten sprechen
+mit dem Browser-Skript von Livewire und Alpine (`internal/live`). Der PHP-Code von 1.x liegt vorerst noch daneben.
 
 ```bash
-composer install && npm install
-cp .env.example .env && php artisan key:generate && php artisan migrate
-npm run dev  &  php artisan serve  &  php artisan queue:work --timeout=3700
-php artisan test
+npm install && npm run build
+PK95_DEMO=1 PK95PROXAPPS_LISTEN=127.0.0.1:8080 go run .
+go test -race ./...
 ```
 
+- Ohne Proxmox entwickeln: `go run ./internal/pvetest/devserver` startet mit Beispieldaten und einem
+  nachgebauten Cluster auf 127.0.0.1:8095.
+- Nach Änderungen an `*.templ` die Go-Dateien neu erzeugen und mit einchecken:
+  `go run github.com/a-h/templ/cmd/templ@v0.3.1118 generate`.
 - Image aus dem Quellcode bauen: `docker compose up -d --build` mit der `docker-compose.yml` im Repo.
   Sie baut mit `network: host`, damit Paket-Downloads bei einer Uplink-MTU unter 1500 (z. B. PPPoE)
   nicht abbrechen.
