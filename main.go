@@ -28,6 +28,11 @@ import (
 //go:embed catalog
 var catalogFiles embed.FS
 
+// Prepares a new container before the app is installed.
+//
+//go:embed resources/provisioning/base.sh
+var baseScript string
+
 // workers are the jobs that run side by side, as many as 1.x had.
 const workers = 2
 
@@ -67,6 +72,7 @@ func run() error {
 	defer stop()
 	queue := jobs.New(s, log)
 	e := engine.New(s, queue, apps, cfg, log)
+	e.Base = baseScript
 	if err := e.Recover(ctx); err != nil {
 		return err
 	}

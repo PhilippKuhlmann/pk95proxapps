@@ -16,6 +16,7 @@ import (
 	"pk95proxapps/internal/jobs"
 	"pk95proxapps/internal/netplan"
 	"pk95proxapps/internal/proxmox"
+	"pk95proxapps/internal/remote"
 	"pk95proxapps/internal/store"
 )
 
@@ -83,6 +84,11 @@ type Engine struct {
 	Inspect   func(ctx context.Context, url string) (proxmox.Certificate, error) // certificate of a server
 	Ping      func(ctx context.Context, ip string) bool                          // whether a host answers
 	HTTP      *http.Client                                                       // to Core and for the versions of the apps
+	SSH       func(ctx context.Context, t remote.Target) (remote.Machine, error) // to the containers
+	Probe     *http.Client                                                       // whether an app answers
+	Dial      func(ctx context.Context, address string) error                    // whether a port is open
+
+	Base string // script that prepares a new container, unless the configuration names another one
 
 	used struct {
 		sync.Mutex
@@ -100,7 +106,7 @@ type Engine struct {
 func New(s *store.Store, q *jobs.Queue, c *catalog.Catalog, cfg *config.Config, log *slog.Logger) *Engine {
 	e := &Engine{Store: s, Jobs: q, Catalog: c, Config: cfg, Key: &DeployerKey{Path: cfg.SSHKey}, Log: log,
 		Inspect: proxmox.Inspect, Ping: ping,
-		HTTP: &http.Client{Timeout: 10 * time.Second}}
+		HTTP: &http.Client{Timeout: 10 * time.Second}, SSH: remote.Connect, Probe: probe(), Dial: dial}
 	e.used.byConnection = map[int64]usedIPs{}
 	e.handlers()
 	return e
