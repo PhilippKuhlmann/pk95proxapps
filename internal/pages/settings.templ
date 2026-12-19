@@ -50,7 +50,7 @@ templ general() {
 				@ui.TextField(ui.T{Model: "form.vmid_min", ID: "s-min", Label: "VMID von", Required: true, Type: "number", Mono: true, Attrs: ui.A{"min": "100"}})
 				@ui.TextField(ui.T{Model: "form.vmid_max", ID: "s-max", Label: "VMID bis", Required: true, Type: "number", Mono: true})
 				@ui.TextField(ui.T{Model: "form.vmid_pattern", ID: "s-pattern", Label: "Standard-VMID-Muster", Mono: true, Look: "sm:max-w-xs", Class: "sm:col-span-2", Attrs: ui.A{"placeholder": "{o3}{o4:03}", "autocomplete": "off"}})
-				<span class="-mt-1 block text-xs text-gray-500 sm:col-span-2 dark:text-gray-400">
+				<span class="mt-1 block text-xs text-gray-500 sm:col-span-2 dark:text-gray-400">
 					Leitet die VMID aus der statischen IP ab: <span class="font-mono">{ "{o3}{o4:03}" }</span> macht aus 192.0.2.55 die 2055 und aus 198.51.100.40 die 100040. Ein Muster im Netzwerkprofil hat Vorrang. Ohne Muster (oder bei DHCP) wird die erste freie VMID im Bereich vorgeschlagen.
 				</span>
 			</div>
@@ -190,7 +190,7 @@ templ profileView(p *profilePage) {
 		<div class={ twoColumns }>
 			@ui.TextField(ui.T{Model: "form.pool_start", ID: "p-ps", Label: "IP-Pool von", Mono: true, Wait: "400ms", Attrs: ui.A{"placeholder": "192.0.2.50"}})
 			@mono("form.pool_end", "p-pe", "IP-Pool bis", "", "192.0.2.99", "", false)
-			<span class="-mt-1 block text-xs text-gray-500 sm:col-span-2 dark:text-gray-400">Aus diesem Bereich schlägt PK95 ProxApps die nächste freie Adresse vor (belegt sind alle Adressen aus Gast-Konfigurationen des Clusters). Leer = ganzes Netz ohne Gateway.</span>
+			<span class="mt-1 block text-xs text-gray-500 sm:col-span-2 dark:text-gray-400">Aus diesem Bereich schlägt PK95 ProxApps die nächste freie Adresse vor (belegt sind alle Adressen aus Gast-Konfigurationen des Clusters). Leer = ganzes Netz ohne Gateway.</span>
 			@ui.TextField(ui.T{Model: "form.vmid_pattern", ID: "p-pattern", Label: "VMID-Muster", Class: "sm:col-span-2", Mono: true, Wait: "300ms", Below: patternExample(p.preview), Attrs: ui.A{"placeholder": "{vlan}{o4:03}"},
 				Help: "{vlan}{o4:03} → 192.0.2.89 in VLAN 250 = 250089. Platzhalter: {vlan}, {o1}…{o4}, {o4:03} (mit führenden Nullen), Ziffern."})
 		</div>

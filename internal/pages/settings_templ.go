@@ -386,7 +386,7 @@ func general() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "<span class=\"-mt-1 block text-xs text-gray-500 sm:col-span-2 dark:text-gray-400\">Leitet die VMID aus der statischen IP ab: <span class=\"font-mono\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "<span class=\"mt-1 block text-xs text-gray-500 sm:col-span-2 dark:text-gray-400\">Leitet die VMID aus der statischen IP ab: <span class=\"font-mono\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1568,7 +1568,7 @@ func profileView(p *profilePage) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 109, "<span class=\"-mt-1 block text-xs text-gray-500 sm:col-span-2 dark:text-gray-400\">Aus diesem Bereich schlägt PK95 ProxApps die nächste freie Adresse vor (belegt sind alle Adressen aus Gast-Konfigurationen des Clusters). Leer = ganzes Netz ohne Gateway.</span>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 109, "<span class=\"mt-1 block text-xs text-gray-500 sm:col-span-2 dark:text-gray-400\">Aus diesem Bereich schlägt PK95 ProxApps die nächste freie Adresse vor (belegt sind alle Adressen aus Gast-Konfigurationen des Clusters). Leer = ganzes Netz ohne Gateway.</span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

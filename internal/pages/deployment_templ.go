@@ -1229,9 +1229,9 @@ func container(p *single) templ.Component {
 					}
 					if s.Net.Mode == "static" && s.Net.Prefix != "" {
 						var templ_7745c5c3_Var51 string
-						templ_7745c5c3_Var51, templ_7745c5c3_Err = templ.JoinStringErrs("/" + string(s.Net.Prefix))
+						templ_7745c5c3_Var51, templ_7745c5c3_Err = templ.JoinStringErrs(" /" + string(s.Net.Prefix))
 						if templ_7745c5c3_Err != nil {
-							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/pages/deployment.templ`, Line: 245, Col: 34}
+							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/pages/deployment.templ`, Line: 245, Col: 35}
 						}
 						_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var51))
 						if templ_7745c5c3_Err != nil {

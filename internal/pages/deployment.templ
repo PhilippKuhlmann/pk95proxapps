@@ -242,7 +242,7 @@ templ container(p *single) {
 				if d.IP != "" {
 					@ui.Copy(d.IP, "", "")
 					if s.Net.Mode == "static" && s.Net.Prefix != "" {
-						{ "/" + string(s.Net.Prefix) }
+						{ " /" + string(s.Net.Prefix) }
 					}
 				} else if s.Net.Mode == "dhcp" {
 					DHCP

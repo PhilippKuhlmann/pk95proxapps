@@ -97,11 +97,14 @@ templ Label(text, forID string, required bool) {
 			for={ forID }
 		}
 	>
-		{ text }
-		if required {
-			<span class="ml-0.5 text-red-500" aria-hidden="true">*</span>
-		}
+		{ text }@star(required)
 	</label>
+}
+
+templ star(required bool) {
+	if required {
+		<span class="ml-0.5 text-red-500" aria-hidden="true">*</span>
+	}
 }
 
 // GuestLabel is the label on the pages without sign-in: capitals like the port lists elsewhere.
