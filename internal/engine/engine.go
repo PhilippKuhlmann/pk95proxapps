@@ -99,6 +99,10 @@ type Engine struct {
 		value CoreContext
 		until time.Time
 	}
+	acting struct { // what a container is doing for the user right now, by deployment
+		sync.Mutex
+		name map[int64]string
+	}
 	background sync.WaitGroup
 }
 
@@ -107,7 +111,7 @@ func New(s *store.Store, q *jobs.Queue, c *catalog.Catalog, cfg *config.Config, 
 	e := &Engine{Store: s, Jobs: q, Catalog: c, Config: cfg, Key: &DeployerKey{Path: cfg.SSHKey}, Log: log,
 		Inspect: proxmox.Inspect, Ping: ping,
 		HTTP: &http.Client{Timeout: 10 * time.Second}, SSH: remote.Connect, Probe: probe(), Dial: dial}
-	e.used.byConnection = map[int64]usedIPs{}
+	e.used.byConnection, e.acting.name = map[int64]usedIPs{}, map[int64]string{}
 	e.handlers()
 	return e
 }

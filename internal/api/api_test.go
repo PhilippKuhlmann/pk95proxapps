@@ -579,7 +579,7 @@ func TestDeploymentDetail(t *testing.T) {
 		pvetest.Run(t, v.Store, d.ID, store.Fields{"status": store.Success, "step": "done", "os_packages": i, "finished_at": "2026-12-01 10:00:00"})
 	}
 	out := v.call("GET", at(d, ""), nil, 200)
-	v.keys("Detail", out, deploymentKeys+` spec result secrets can_manage steps remove_steps update_runs update_active rollback_active last_log_id`)
+	v.keys("Detail", out, deploymentKeys+` spec result secrets can_manage steps remove_steps update_runs update_active rollback_active action_running last_log_id`)
 	v.is("finished_at", out.Int("finished_at"), time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC).UnixMilli())
 	v.keys("result", out.Sub("result"), "container_created url user")
 	v.is("root_password", out.Sub("secrets").Bool("root_password"), true)

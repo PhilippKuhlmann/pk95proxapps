@@ -353,8 +353,26 @@ func TestAction(t *testing.T) {
 	if running, err := v.Action(ctx, d.ID, "stop"); !running || err != nil {
 		t.Error(running, err)
 	}
+	const busy = "Für diesen Container läuft gerade eine Aktion, ein Update oder ein Rollback."
+	if v.Acting(d.ID) != "stop" {
+		t.Error(v.Acting(d.ID))
+	}
+	_, err = v.Action(ctx, d.ID, "start")
+	conflict(t, err, busy)
 	close(release)
 	v.Wait()
+	if v.Acting(d.ID) != "" {
+		t.Error("läuft immer noch:", v.Acting(d.ID))
+	}
+	run := pvetest.Run(t, v.Store, d.ID, nil)
+	_, err = v.Action(ctx, d.ID, "start")
+	conflict(t, err, busy)
+	if err := v.Store.SetRun(ctx, run.ID, store.Fields{"status": store.Failed}); err != nil {
+		t.Fatal(err)
+	}
+	if v.Acting(d.ID) != "" {
+		t.Error("eine abgelehnte Aktion läuft nicht")
+	}
 	lines, err := v.Store.LastLines(ctx, d.ID, 10)
 	var said []string
 	for _, l := range lines[1:] {

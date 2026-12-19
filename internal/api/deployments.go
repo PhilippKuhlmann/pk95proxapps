@@ -137,7 +137,8 @@ func (a *API) deployment(ctx context.Context, r *http.Request) (answer, error) {
 		"secrets":      M{"root_password": secrets.RootPassword != "", "password": key != "" && secrets.Params[key] != ""},
 		"steps":        steps(engine.DeploySteps, engine.DeployState),
 		"remove_steps": steps(engine.RemoveSteps, engine.RemoveState),
-		"update_runs":  runs, "update_active": updating || rolling, "rollback_active": rolling, "last_log_id": last})
+		"update_runs":  runs, "update_active": updating || rolling, "rollback_active": rolling,
+		"action_running": a.Acting(d.ID), "last_log_id": last})
 	return ok(out)
 }
 

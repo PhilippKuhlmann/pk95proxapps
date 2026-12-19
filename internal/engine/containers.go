@@ -224,6 +224,29 @@ func (e *Engine) DeleteEntry(ctx context.Context, id int64) error {
 // actionWait is how long a request waits for an action; the rest happens in the background.
 var actionWait = 20 * time.Second
 
+// Acting is the action Proxmox still works on for a deployment, "" without one.
+func (e *Engine) Acting(id int64) string {
+	e.acting.Lock()
+	defer e.acting.Unlock()
+	return e.acting.name[id]
+}
+
+func (e *Engine) startActing(id int64, action string) bool {
+	e.acting.Lock()
+	defer e.acting.Unlock()
+	if e.acting.name[id] != "" {
+		return false
+	}
+	e.acting.name[id] = action
+	return true
+}
+
+func (e *Engine) stopActing(id int64) {
+	e.acting.Lock()
+	defer e.acting.Unlock()
+	delete(e.acting.name, id)
+}
+
 // Action starts or stops a container; true = it is still running.
 func (e *Engine) Action(ctx context.Context, id int64, action string) (bool, error) {
 	if !slices.Contains(proxmox.Actions, action) {
@@ -235,6 +258,22 @@ func (e *Engine) Action(ctx context.Context, id int64, action string) (bool, err
 	}
 	if !d.CanManage() {
 		return false, &Conflict{"Aktion nicht möglich."}
+	}
+	busy := &Conflict{"Für diesen Container läuft gerade eine Aktion, ein Update oder ein Rollback."}
+	if !e.startActing(id, action) {
+		return false, busy
+	}
+	handedOver := false
+	defer func() {
+		if !handedOver {
+			e.stopActing(id)
+		}
+	}()
+	if updating, err := e.updateOrRollback(ctx, id); updating || err != nil {
+		if err == nil {
+			err = busy
+		}
+		return false, err
 	}
 	c, err := e.clientFor(ctx, d, clientTimeout, "Verbindung nicht gefunden.")
 	if err != nil {
@@ -249,6 +288,7 @@ func (e *Engine) Action(ctx context.Context, id int64, action string) (bool, err
 	}
 	background := context.WithoutCancel(ctx)
 	ended := make(chan error, 1)
+	handedOver = true
 	e.background.Go(func() {
 		res, err := c.Wait(background, upid, 3*time.Minute, nil)
 		if err == nil && !res.OK {
@@ -259,6 +299,7 @@ func (e *Engine) Action(ctx context.Context, id int64, action string) (bool, err
 		} else {
 			e.line(background, id, 0, "error", "manage", err.Error())
 		}
+		e.stopActing(id)
 		ended <- upstream(err)
 	})
 	select {

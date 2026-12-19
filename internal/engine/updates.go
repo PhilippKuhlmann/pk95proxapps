@@ -73,6 +73,14 @@ func (e *Engine) RollbackActive(ctx context.Context, deployment int64) (bool, er
 	return false, nil
 }
 
+// updateOrRollback says whether either waits or runs for a deployment.
+func (e *Engine) updateOrRollback(ctx context.Context, deployment int64) (bool, error) {
+	if busy, err := e.Store.UpdateActive(ctx, deployment); busy || err != nil {
+		return busy, err
+	}
+	return e.RollbackActive(ctx, deployment)
+}
+
 // Updating says whether anything about updates is going on: an update, a rollback or the search.
 func (e *Engine) Updating(ctx context.Context) (bool, error) {
 	if busy, err := e.Store.UpdateActive(ctx, 0); busy || err != nil {
