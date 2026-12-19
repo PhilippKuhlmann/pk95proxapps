@@ -5,6 +5,7 @@ import (
 	"context"
 	"embed"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -32,6 +33,11 @@ var catalogFiles embed.FS
 //
 //go:embed resources/provisioning/base.sh
 var baseScript string
+
+// What the browser needs: the built styles and scripts (npm run build), fonts and images.
+//
+//go:embed all:public
+var publicFiles embed.FS
 
 // workers are the jobs that run side by side, as many as 1.x had.
 const workers = 2
@@ -68,11 +74,23 @@ func run() error {
 		return err
 	}
 
+	public, err := fs.Sub(publicFiles, "public")
+	if err != nil {
+		return err
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	queue := jobs.New(s, log)
 	e := engine.New(s, queue, apps, cfg, log)
 	e.Base = baseScript
+	server, err := web.New(e, public)
+	if err != nil {
+		return err
+	}
+	if err := setupCode(ctx, cfg, s); err != nil {
+		return err
+	}
 	if err := e.Recover(ctx); err != nil {
 		return err
 	}
@@ -82,7 +100,7 @@ func run() error {
 	schedule(ctx, log, time.Hour, "Aufräumen der Sitzungen", s.PruneSessions)
 
 	srv := &http.Server{
-		Addr: cfg.Listen, Handler: web.New(e).Handler(),
+		Addr: cfg.Listen, Handler: server.Handler(),
 		ReadHeaderTimeout: 10 * time.Second, ReadTimeout: time.Minute, WriteTimeout: 2 * time.Minute, IdleTimeout: 2 * time.Minute,
 	}
 	done := make(chan error, 1)
@@ -102,6 +120,18 @@ func run() error {
 		log.Warn("Ein Lauf ist noch nicht fertig und wird abgebrochen")
 	}
 	return nil
+}
+
+// setupCode prints the code for the first account to the container's log while there is none.
+func setupCode(ctx context.Context, cfg *config.Config, s *store.Store) error {
+	if cfg.Core {
+		return nil // the users of PK95 Core
+	}
+	code, err := web.EnsureSetupCode(ctx, cfg, s)
+	if err == nil && code != "" {
+		fmt.Println("==> Einrichtungscode: " + code)
+	}
+	return err
 }
 
 // apps is the built-in catalog or the one of PK95PROXAPPS_CATALOG.

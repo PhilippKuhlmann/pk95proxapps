@@ -1,0 +1,75 @@
+package web
+
+import (
+	"pk95proxapps/internal/ui"
+)
+
+templ loginPage(p ui.Page, f loginForm) {
+	@ui.Guest(p) {
+		@ui.Sheet(p, "Anmeldung", "Apps als Debian-LXC auf Proxmox VE ausrollen.", "/ui/plans/proxapps") {
+			<form method="POST" action="/login">
+				<input type="hidden" name="_token" value={ p.CSRF }/>
+				@ui.FieldError("username", "", true)
+				if f.Demo {
+					<p class="mb-5 rounded-md bg-cerulean-50 px-3 py-2 text-sm text-cerulean-800 dark:bg-cerulean-950 dark:text-cerulean-200" data-demo-login>
+						Demo-Modus: Benutzer <strong>{ DemoUser }</strong>, Passwort <strong>{ DemoPassword }</strong>
+					</p>
+				}
+				<div>
+					@ui.GuestLabel("Benutzername", "username")
+					@ui.Input(ui.In{Field: "username", Class: "mt-1.5 block w-full", Attrs: ui.A{"id": "username", "name": "username", "type": "text", "value": f.Username, "autocomplete": "username", "required": true, "autofocus": true}})
+				</div>
+				<div class="mt-5">
+					@ui.GuestLabel("Passwort", "password")
+					@ui.Password("password", "password", "current-password")
+				</div>
+				<label for="remember_me" class="mt-5 inline-flex w-fit cursor-pointer items-center">
+					<input id="remember_me" type="checkbox" name="remember" class="rounded border-gray-300 text-cerulean-600 shadow-xs focus:ring-cerulean-500"/>
+					<span class="ml-2 text-sm text-gray-600 dark:text-gray-300">Angemeldet bleiben</span>
+				</label>
+				@ui.Button(ui.B{Class: "mt-7", Size: "blatt", Label: "Anmelden"})
+			</form>
+			if f.Passkeys != "" {
+				@passkeyButton(f.Passkeys)
+			}
+		}
+	}
+}
+
+templ setupPage(p ui.Page, name string, needsCode bool) {
+	@ui.Guest(p) {
+		@ui.Sheet(p, "Ersteinrichtung", "", "") {
+			<form method="POST" action="/setup">
+				<input type="hidden" name="_token" value={ p.CSRF }/>
+				<p class="mb-6 text-sm leading-relaxed text-gray-500 dark:text-gray-400">
+					Willkommen bei PK95 ProxApps. Lege hier dein Konto an – danach verbindest du deinen Proxmox-Server.
+				</p>
+				if needsCode {
+					<div class="mb-5">
+						@ui.GuestLabel("Einrichtungscode", "code")
+						@ui.Input(ui.In{Field: "code", Class: "mt-1.5 block w-full font-mono uppercase", Attrs: ui.A{"id": "code", "name": "code", "type": "text", "required": true, "autofocus": true, "autocomplete": "off", "spellcheck": "false"}})
+						<p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">Steht im Container-Log: docker logs pk95-proxapps</p>
+						@ui.FieldError("code", "mt-2", false)
+					</div>
+				}
+				<div>
+					@ui.GuestLabel("Benutzername", "username")
+					@ui.Input(ui.In{Field: "username", Class: "mt-1.5 block w-full", Attrs: ui.A{"id": "username", "name": "username", "type": "text", "value": name, "autocomplete": "username", "required": true, "autofocus": !needsCode}})
+					@ui.FieldError("username", "mt-2", false)
+				</div>
+				<div class="mt-5">
+					@ui.GuestLabel("Passwort", "password")
+					@ui.Password("password", "password", "new-password")
+					<p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">Mindestens 10 Zeichen.</p>
+					@ui.FieldError("password", "mt-2", false)
+				</div>
+				<div class="mt-5">
+					@ui.GuestLabel("Passwort wiederholen", "password2")
+					@ui.Input(ui.In{Field: "password2", Class: "mt-1.5 block w-full", Attrs: ui.A{"id": "password2", "name": "password2", "type": "password", "required": true, "autocomplete": "new-password"}})
+					@ui.FieldError("password2", "mt-2", false)
+				</div>
+				@ui.Button(ui.B{Class: "mt-7", Size: "blatt", Label: "Konto anlegen"})
+			</form>
+		}
+	}
+}

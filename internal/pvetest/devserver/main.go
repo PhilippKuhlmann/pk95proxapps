@@ -1,7 +1,9 @@
-// Command devserver runs PK95 ProxApps in Core mode with sample data and the made-up Proxmox cluster of
-// the tests, to build the pages of PK95 Core against. Nothing leaves the program.
+// Command devserver runs PK95 ProxApps with sample data and the made-up Proxmox cluster of the tests.
+// Nothing leaves the program. With a token it runs in Core mode, to build the pages of PK95 Core against:
 //
 //	PK95_CORE_TOKEN=<at least 32 characters> go run ./internal/pvetest/devserver
+//
+// Without one it shows its own interface (npm run build first); /setup makes the account.
 //
 // It listens on 127.0.0.1:8095 (PK95PROXAPPS_LISTEN changes that) and starts anew every time. Jobs only
 // wait: nothing is deployed, updated or removed.
@@ -47,6 +49,9 @@ func main() {
 	cfg, err := config.Load(func(key string) string {
 		switch key {
 		case "PK95_CORE_MODE":
+			if os.Getenv("PK95_CORE_TOKEN") == "" {
+				return ""
+			}
 			return "1"
 		case "PK95PROXAPPS_STORAGE":
 			return dir
@@ -60,8 +65,8 @@ func main() {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.CoreToken == "" {
-		t.Fatal("PK95_CORE_TOKEN fehlt oder ist kürzer als 32 Zeichen")
+	if cfg.Core && cfg.CoreToken == "" {
+		t.Fatal("PK95_CORE_TOKEN ist kürzer als 32 Zeichen")
 	}
 	apps := "catalog"
 	if cfg.CatalogDir != "" {
@@ -83,8 +88,12 @@ func main() {
 		address, err := proxmox.NormalizeURL(url)
 		return proxmox.Certificate{URL: address, Fingerprint: pvetest.Fingerprint, Pin: conn.Pin}, err
 	}
+	server, err := web.New(e, os.DirFS("public"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	log.Info("Entwicklungsserver läuft", "adresse", cfg.Listen)
-	t.Fatal(http.ListenAndServe(cfg.Listen, web.New(e).Handler()))
+	t.Fatal(http.ListenAndServe(cfg.Listen, server.Handler()))
 }
 
 // sample adds a deployment in every state, with updates and protocols.

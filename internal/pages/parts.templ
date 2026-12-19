@@ -1,0 +1,215 @@
+package pages
+
+import (
+	"cmp"
+	"fmt"
+	"pk95proxapps/internal/ui"
+)
+
+const (
+	heading    = "text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400"
+	titleClass = "text-xl font-CoconPro text-gray-900 dark:text-gray-100"
+	link       = "text-cerulean-600 hover:text-cerulean-700 dark:text-cerulean-400"
+	softText   = "text-gray-500 dark:text-gray-400"
+	badge      = "inline-flex items-center rounded bg-cerulean-100 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-cerulean-800 dark:bg-cerulean-900 dark:text-cerulean-200"
+
+	tableBox  = "relative overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-xs dark:border-gray-700 dark:bg-gray-800"
+	table     = "w-full min-w-max text-left text-sm text-gray-500 sm:min-w-0 dark:text-gray-400"
+	tableHead = "border-b border-gray-200 bg-gray-50 text-xs uppercase tracking-wide text-gray-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300"
+	tableRow  = "border-b border-gray-100 bg-white last:border-0 dark:border-gray-700 dark:bg-gray-800"
+	rowHover  = "transition-colors hover:bg-gray-50 dark:hover:bg-gray-700/50"
+	cell      = "px-4 py-2.5"
+	dark      = "text-gray-900 dark:text-gray-100"
+	monoCell  = "px-4 py-2.5 font-mono text-sm text-gray-900 dark:text-gray-100"
+)
+
+templ columns(names ...string) {
+	for _, n := range names {
+		<th scope="col" class="px-4 py-2.5 font-semibold">{ n }</th>
+	}
+}
+
+// rollOut leads to the catalog.
+templ rollOut(href, label string) {
+	@ui.LinkButton(href, ui.B{}) {
+		@ui.Icon(ui.I{Name: "rocket", Class: "w-4 h-4", Stroke: "2"})
+		{ label }
+	}
+}
+
+templ plusLink(href, label string) {
+	@ui.LinkButton(href, ui.B{}) {
+		@ui.Icon(ui.I{Name: "plus", Class: "w-4 h-4", Stroke: "2.2"})
+		{ label }
+	}
+}
+
+// appIcon is the icon of an app of the catalog, a neutral box when it has none.
+templ appIcon(id string, has bool, class string) {
+	<span class={ "flex shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-200 bg-white p-1 dark:border-gray-600 dark:bg-gray-900", class }>
+		if has {
+			<img src={ address("/apps/%s/icon", id) } alt="" class="h-full w-full object-contain" loading="lazy"/>
+		} else {
+			@ui.Icon(ui.I{Name: "box", Class: "h-2/3 w-2/3 text-cerulean-600 dark:text-cerulean-400"})
+		}
+	</span>
+}
+
+// usageBar shows how much of a server or container is used: green, amber, red.
+templ usageBar(label string, percent *int) {
+	<div class="flex min-w-0 items-center gap-2 text-xs">
+		<span class="w-8 shrink-0 text-[10.5px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{ label }</span>
+		<span class="relative h-1.5 w-full min-w-16 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-700">
+			<span class={ "absolute inset-y-0 left-0 rounded-full", usageColor(percent) } style={ "width: " + usageWidth(percent) + "%" }></span>
+		</span>
+		<span class="w-9 shrink-0 text-right font-mono text-gray-600 dark:text-gray-300">
+			if percent == nil {
+				—
+			} else {
+				{ fmt.Sprint(*percent) } %
+			}
+		</span>
+	</div>
+}
+
+func usageWidth(p *int) string {
+	if p == nil {
+		return "0"
+	}
+	return fmt.Sprint(*p)
+}
+
+func usageColor(p *int) string {
+	switch {
+	case p == nil:
+		return "bg-gray-300 dark:bg-gray-600"
+	case *p >= 90:
+		return "bg-red-500"
+	case *p >= 70:
+		return "bg-amber-500"
+	}
+	return "bg-emerald-500"
+}
+
+// step of a deployment or a removal.
+type step struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+	State string `json:"state"`
+}
+
+// steps shows how far something is.
+templ steps(list []step, class, label string) {
+	<ol class={ "grid grid-cols-2 gap-2", class } aria-label={ label }>
+		for i, s := range list {
+			<li
+				class={ "flex items-center gap-2 rounded-lg border px-2.5 py-2 text-sm shadow-xs", stepBox(s.State) }
+				if s.State == "active" {
+					aria-current="step"
+				}
+				data-step={ s.Key }
+				data-state={ s.State }
+			>
+				<span class={ "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold", stepMark(s.State) }>
+					switch s.State {
+						case "done":
+							@ui.Icon(ui.I{Name: "check", Class: "h-3.5 w-3.5", Stroke: "2.6"})
+						case "active":
+							<svg class="h-3.5 w-3.5 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".3" stroke-width="3"></circle><path d="M21 12a9 9 0 00-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"></path></svg>
+						case "error":
+							@ui.Icon(ui.I{Name: "x", Class: "h-3.5 w-3.5", Stroke: "2.6"})
+						default:
+							{ fmt.Sprint(i + 1) }
+					}
+				</span>
+				<span class="min-w-0 truncate">{ s.Label }</span>
+			</li>
+		}
+	</ol>
+}
+
+func stepBox(state string) string {
+	switch state {
+	case "done":
+		return "border-gray-200 bg-white text-gray-700 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200"
+	case "active":
+		return "border-cerulean-400 bg-cerulean-50 text-cerulean-800 ring-1 ring-cerulean-400 dark:border-cerulean-600 dark:bg-cerulean-900/20 dark:text-cerulean-200"
+	case "error":
+		return "border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-900/20 dark:text-rose-200"
+	}
+	return "border-gray-200 bg-white/60 text-gray-400 dark:border-gray-700 dark:bg-gray-800/40 dark:text-gray-500"
+}
+
+func stepMark(state string) string {
+	switch state {
+	case "done":
+		return "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-200"
+	case "active":
+		return "bg-cerulean-600 text-white"
+	case "error":
+		return "bg-rose-600 text-white"
+	}
+	return "bg-gray-100 text-gray-400 dark:bg-gray-700 dark:text-gray-500"
+}
+
+var runColors = map[string]string{
+	"queued":      "bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200",
+	"running":     "bg-cerulean-100 text-cerulean-800 dark:bg-cerulean-900 dark:text-cerulean-200",
+	"success":     "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100",
+	"failed":      "bg-rose-100 text-rose-800 dark:bg-rose-900 dark:text-rose-100",
+	"rolled_back": "bg-amber-100 text-amber-900 dark:bg-amber-900 dark:text-amber-100",
+	"cancelled":   "bg-amber-100 text-amber-900 dark:bg-amber-900 dark:text-amber-100",
+}
+
+// runPill is the state of an update.
+templ runPill(r *run) {
+	<span class={ "inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide", runColors[r.Status] }>
+		if r.Active {
+			<span class="h-1.5 w-1.5 rounded-full bg-cerulean-500 animate-pulse"></span>
+		}
+		{ cmp.Or(r.Label, r.Status) }
+	</span>
+}
+
+// mode is one of two big buttons of which one is chosen.
+templ mode(label, help, call string, chosen bool) {
+	<button
+		type="button"
+		wire:click={ call }
+		role="radio"
+		aria-checked={ ui.When(chosen, "true", "false") }
+		class={ "rounded-lg border p-3 text-left transition-colors", ui.When(chosen, "border-cerulean-500 bg-white ring-1 ring-cerulean-500 dark:bg-gray-900", "border-gray-200 bg-white/60 hover:border-gray-300 dark:border-gray-700 dark:bg-gray-900/40") }
+	>
+		<div class="text-sm font-medium text-gray-900 dark:text-gray-100">{ label }</div>
+		<div class="text-xs text-gray-500 dark:text-gray-400">{ help }</div>
+	</button>
+}
+
+// formPage is a page that is one form.
+templ formPage(submit, back, title string, foot templ.Component) {
+	<div class="md:flex xs:flex-col mx-auto px-3 max-w-3xl">
+		<form x-data="secretFields" wire:submit={ submit } x-on:keydown.meta.enter.prevent="$el.requestSubmit()" x-on:keydown.ctrl.enter.prevent="$el.requestSubmit()" class="p-5 sm:p-6 rounded-xl border border-gray-200 bg-white shadow-xs dark:bg-gray-800 dark:border-gray-700 w-full my-3">
+			<div class="flex flex-col text-cerulean-950 dark:text-cerulean-500 w-full">
+				<a href={ templ.URL(back) } class="mb-2 inline-flex w-fit items-center gap-1 text-sm text-gray-500 hover:text-cerulean-600 dark:text-gray-400 dark:hover:text-cerulean-400">
+					@ui.Icon(ui.I{Name: "back", Class: "h-4 w-4", Stroke: "2"})
+					Zurück
+				</a>
+				<div class="text-2xl font-CoconPro">{ title }</div>
+				{ children... }
+			</div>
+			<div class="mt-6 flex flex-row flex-wrap items-center justify-end gap-3">
+				@foot
+			</div>
+		</form>
+	</div>
+}
+
+// mono is a field for names and addresses: there a wrong character shows.
+templ mono(model, id, label, help, placeholder, class string, required bool) {
+	@ui.TextField(ui.T{Model: model, ID: id, Label: label, Help: help, Required: required, Mono: true, Class: class, Attrs: ui.A{"placeholder": placeholder}})
+}
+
+// publicKey shows the public key ProxApps signs in to containers with.
+templ publicKey(key string) {
+	<div class="min-w-0 flex-1 font-mono text-[11px] leading-relaxed text-gray-700 wrap-anywhere dark:text-gray-300">{ key }</div>
+}

@@ -1,0 +1,20 @@
+{
+    "credential": {
+        "publicKeyCredentialId": "auZ_acxs3wSw9w6q_ikNUdM001hN7Ysx_2qTntb1vtw",
+        "type": "public-key",
+        "transports": [
+            "internal",
+            "hybrid"
+        ],
+        "attestationType": "none",
+        "trustPath": [],
+        "aaguid": "adce0002-35bc-c60a-648b-0b25f1f05503",
+        "credentialPublicKey": "pQECAyYgASFYIDhhsC0RFt84if97bnBhkQ6yaRLe0lpDSHcNPaItMny_Ilgg8JbB74w778_wpmlyFQE1OFzTs0quYgxKzu_O2A85-Qc",
+        "userHandle": "NjZkYzNjYmJlNmJhNWUwYjlhZDQ2M2M0OWIwN2M3ZjUxYjljOGIzNTlhY2VmYjY2ZDVmNjIwYzcxNDk3NDY1NA",
+        "counter": 0,
+        "backupEligible": true,
+        "backupStatus": true,
+        "uvInitialized": true
+    },
+    "key": "62d05b9e290e16c38446cdfa5c60a4e53750a719f9abb2be7bb9c8b07da7fc42"
+}

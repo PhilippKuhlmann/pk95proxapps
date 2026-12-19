@@ -14,7 +14,8 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-const bcryptCost = 12 // like Laravel
+// HashCost is what a password hash costs, like Laravel. Only tests make it cheaper.
+var HashCost = 12
 
 type User struct {
 	ID            int64
@@ -83,7 +84,7 @@ func checkHash(hash, password string) bool {
 	return bcrypt.CompareHashAndPassword([]byte(hash), pw) == nil
 }
 
-var unknownUserHash, _ = bcrypt.GenerateFromPassword([]byte("unbekannt"), bcryptCost)
+var unknownUserHash, _ = bcrypt.GenerateFromPassword([]byte("unbekannt"), 12)
 
 // Authenticate returns the user, or ErrNotFound for a wrong name or password alike. An unknown name
 // takes as long as a wrong password.
@@ -108,7 +109,7 @@ func HashPassword(password string) (string, error) {
 	if len(pw) > 72 {
 		pw = pw[:72]
 	}
-	hash, err := bcrypt.GenerateFromPassword(pw, bcryptCost)
+	hash, err := bcrypt.GenerateFromPassword(pw, HashCost)
 	if err != nil {
 		return "", err
 	}
