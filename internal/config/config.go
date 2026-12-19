@@ -47,6 +47,15 @@ type Config struct {
 // DeployTimeout ends a deployment that does not stop by itself; the budget ends it earlier.
 const DeployTimeout = 2 * time.Hour
 
+// MoveTo makes dir the volume: the demo never touches the real one.
+func (c *Config) MoveTo(dir string) {
+	c.Storage, c.Database, c.SSHKey = dir, filepath.Join(dir, "database.sqlite"), sshKey(dir)
+}
+
+func sshKey(storage string) string {
+	return filepath.Join(storage, "app", "private", "ssh", "id_ed25519")
+}
+
 const budget = DeployTimeout - 5*time.Minute
 
 // Load reads the environment; get is os.Getenv outside of tests.
@@ -78,7 +87,7 @@ func Load(get func(string) string) (*Config, error) {
 	}
 	c.Demo = flag(get("PK95_DEMO")) && !c.Core
 	c.Database = or("DB_DATABASE", filepath.Join(c.Storage, "database.sqlite"))
-	c.SSHKey = own("SSH_KEY", filepath.Join(c.Storage, "app", "private", "ssh", "id_ed25519"))
+	c.SSHKey = own("SSH_KEY", sshKey(c.Storage))
 
 	for _, t := range []struct {
 		key, def string
@@ -125,11 +134,11 @@ func flag(v string) bool {
 // appKey returns the key from the environment or the volume and creates it on the first start. It
 // encrypts the token secrets and passwords: never in the image, and without it they are lost.
 func appKey(fromEnv, file string, demo bool) (string, error) {
-	if fromEnv != "" {
-		return fromEnv, nil
-	}
 	if demo {
 		return laravel.NewAppKey(), nil
+	}
+	if fromEnv != "" {
+		return fromEnv, nil
 	}
 	raw, err := os.ReadFile(file)
 	if err == nil && len(strings.TrimSpace(string(raw))) > 0 {

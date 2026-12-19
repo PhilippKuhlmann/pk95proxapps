@@ -12,11 +12,13 @@ import (
 	"io/fs"
 	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"pk95proxapps/internal/catalog"
+	"pk95proxapps/internal/demo"
 	"pk95proxapps/internal/doc"
 	"pk95proxapps/internal/engine"
 	"pk95proxapps/internal/store"
@@ -132,7 +134,25 @@ func (a *API) Handler() http.Handler {
 		return a.deployerKey(ctx, r)
 	})
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) { refuse(w, http.StatusNotFound, "Nicht gefunden") })
+	if a.Config.Demo {
+		return readOnly(mux)
+	}
 	return mux
+}
+
+// computes are the calls that only answer although they are no GET.
+var computes = []string{"POST /api/apps/{id}/form", "POST /api/profiles/preview"}
+
+// readOnly is the API of the demo: whatever could change something is refused, also what comes later.
+func readOnly(mux *http.ServeMux) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, pattern := mux.Handler(r)
+		if r.Method == http.MethodGet || r.Method == http.MethodHead || slices.Contains(computes, pattern) {
+			mux.ServeHTTP(w, r)
+			return
+		}
+		refuse(w, http.StatusForbidden, demo.Message)
+	})
 }
 
 // Core answers PK95 Core: /core/* and, with the service token, /api/*. Outside of Core mode nothing of it

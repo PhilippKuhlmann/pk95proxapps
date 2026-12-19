@@ -31,7 +31,7 @@ func (p *passkeyList) Render(c *live.Ctx) (templ.Component, error) {
 	if err != nil {
 		return nil, err
 	}
-	return passkeysView(p.server.passkeys.Origin, list), nil
+	return passkeysView(p.server.cfg.Demo, p.server.passkeys.Origin, list), nil
 }
 
 func (s *Server) showProfile(w http.ResponseWriter, r *http.Request) {

@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/url"
 	"reflect"
@@ -118,6 +119,15 @@ func Register[P Component](e *Engine, name string, create func() P, o Options[P]
 		}
 	}
 	e.defs[name] = d
+}
+
+// Actions are the names of the components with what the browser can call on them.
+func (e *Engine) Actions() map[string][]string {
+	out := map[string][]string{}
+	for name, d := range e.defs {
+		out[name] = slices.Sorted(maps.Keys(d.actions))
+	}
+	return out
 }
 
 // ---- errors of fields --------------------------------------------------------------------------

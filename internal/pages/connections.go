@@ -125,6 +125,9 @@ func (p *connectionPage) fetchFingerprint(c *live.Ctx, _ live.Args) error {
 	if err != nil {
 		return err
 	}
+	if forbidden(c, res) {
+		return nil
+	}
 	if !res.ok() {
 		p.FetchError = res.reason()
 		return nil

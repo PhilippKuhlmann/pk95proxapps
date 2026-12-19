@@ -107,6 +107,9 @@ func (h *Host) send(c *live.Ctx, r request) (*response, error) {
 	if err != nil {
 		return nil, err
 	}
+	if forbidden(c, res) {
+		return nil, nil
+	}
 	if !res.ok() {
 		var body struct {
 			Fields map[string]string `json:"fields"`
@@ -134,6 +137,15 @@ func (h *Host) send(c *live.Ctx, r request) (*response, error) {
 		c.Notice("success", r.Done)
 	}
 	return res, nil
+}
+
+// forbidden says that the demo does not do this.
+func forbidden(c *live.Ctx, res *response) bool {
+	if res.Status != http.StatusForbidden {
+		return false
+	}
+	c.Notice("error", res.reason())
+	return true
 }
 
 // notFound reports whether a read failed because the record does not exist (any more).

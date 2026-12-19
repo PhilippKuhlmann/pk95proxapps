@@ -25,12 +25,6 @@ const rememberDays = 400
 // wrongPasswordDelay slows down guessing; tests set it to zero.
 var wrongPasswordDelay = 800 * time.Millisecond
 
-// What the demo tells its visitors on the sign-in page.
-const (
-	DemoUser     = "demo"
-	DemoPassword = "pk95-demo-2026"
-)
-
 // ---- signing in and out --------------------------------------------------------------------------
 
 type loginForm struct {

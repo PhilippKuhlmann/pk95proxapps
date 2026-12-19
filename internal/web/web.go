@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -19,6 +20,7 @@ import (
 
 	"pk95proxapps/internal/api"
 	"pk95proxapps/internal/config"
+	"pk95proxapps/internal/demo"
 	"pk95proxapps/internal/engine"
 	"pk95proxapps/internal/live"
 	"pk95proxapps/internal/pages"
@@ -87,7 +89,12 @@ func (s *Server) Handler() http.Handler {
 	}
 	mux.HandleFunc("GET "+s.live.Prefix+"/livewire.min.js", live.ServeScript)
 
-	page := func(pattern string, h http.HandlerFunc) { mux.Handle(pattern, s.session(h)) }
+	page := func(pattern string, h http.HandlerFunc) {
+		if s.cfg.Demo && s.closed(pattern) {
+			h = s.demoRefuses
+		}
+		mux.Handle(pattern, s.session(h))
+	}
 	member := func(pattern string, h http.HandlerFunc) { page(pattern, s.signedIn(h)) }
 
 	page("GET /setup", s.showSetup)
@@ -123,6 +130,32 @@ func (s *Server) Handler() http.Handler {
 
 	page("/", s.signedIn(func(w http.ResponseWriter, r *http.Request) { s.fail(w, r, http.StatusNotFound, "") }))
 	return s.recovered(headers(mux))
+}
+
+// closed says that the demo refuses what is behind a pattern: all that writes, except signing in and out.
+// The pages and the API decide for themselves, call by call.
+func (s *Server) closed(pattern string) bool {
+	switch pattern {
+	case "POST /login", "POST /logout", "POST " + s.live.Prefix + "/update", "/api/", "/":
+		return false
+	case "GET /user/passkeys/options": // asking is the first step of adding one
+		return true
+	}
+	return !strings.HasPrefix(pattern, "GET ")
+}
+
+// demoRefuses answers a script with 403 and leads a browser back to where it was.
+func (s *Server) demoRefuses(w http.ResponseWriter, r *http.Request) {
+	if wantsJSON(r) || r.Header.Get("X-Livewire") != "" {
+		reply(w, http.StatusForbidden, map[string]string{"error": demo.Message, "message": demo.Message})
+		return
+	}
+	s.put(r, "error", demo.Message)
+	back := "/"
+	if from, err := url.Parse(r.Referer()); err == nil && strings.HasPrefix(from.Path, "/") && !strings.HasPrefix(from.Path, "//") {
+		back = from.Path // never another host
+	}
+	http.Redirect(w, r, back, http.StatusFound)
 }
 
 func (s *Server) up(w http.ResponseWriter, r *http.Request) {

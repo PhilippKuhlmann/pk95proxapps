@@ -17,6 +17,7 @@ import (
 
 	"pk95proxapps/internal/catalog"
 	"pk95proxapps/internal/config"
+	"pk95proxapps/internal/demo"
 	"pk95proxapps/internal/engine"
 	"pk95proxapps/internal/jobs"
 	"pk95proxapps/internal/laravel"
@@ -57,6 +58,14 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	if cfg.Demo {
+		dir, err := os.MkdirTemp("", "pk95proxapps-demo-")
+		if err != nil {
+			return err
+		}
+		defer os.RemoveAll(dir)
+		cfg.MoveTo(dir)
+	}
 	crypt, err := laravel.NewCrypt(cfg.AppKey)
 	if err != nil {
 		return err
@@ -88,15 +97,23 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	if err := setupCode(ctx, cfg, s); err != nil {
-		return err
+	if cfg.Demo {
+		fmt.Println("==> Demo-Modus: Beispieldaten, nichts verlässt den Container")
+		if err := demo.Install(ctx, e); err != nil {
+			return err
+		}
+		schedule(ctx, log, 6*time.Hour, "Suche nach Updates", func(ctx context.Context) error { return demo.Checked(ctx, s) })
+	} else {
+		if err := setupCode(ctx, cfg, s); err != nil {
+			return err
+		}
+		if err := e.Recover(ctx); err != nil {
+			return err
+		}
+		queue.Start(ctx, workers)
+		schedule(ctx, log, time.Minute, "Automatische Updates", e.AutoUpdate)
+		schedule(ctx, log, 6*time.Hour, "Suche nach Updates", func(ctx context.Context) error { return e.Check(ctx, 0) })
 	}
-	if err := e.Recover(ctx); err != nil {
-		return err
-	}
-	queue.Start(ctx, workers)
-	schedule(ctx, log, time.Minute, "Automatische Updates", e.AutoUpdate)
-	schedule(ctx, log, 6*time.Hour, "Suche nach Updates", func(ctx context.Context) error { return e.Check(ctx, 0) })
 	schedule(ctx, log, time.Hour, "Aufräumen der Sitzungen", s.PruneSessions)
 
 	srv := &http.Server{

@@ -23,6 +23,7 @@ import (
 
 	"pk95proxapps/internal/catalog"
 	"pk95proxapps/internal/config"
+	"pk95proxapps/internal/demo"
 	"pk95proxapps/internal/engine"
 	"pk95proxapps/internal/jobs"
 	"pk95proxapps/internal/laravel"
@@ -102,6 +103,11 @@ func start(t *testing.T, env map[string]string) *browser {
 	}
 	public := fstest.MapFS{"build/manifest.json": {Data: []byte(`{"resources/css/app.css":{"file":"assets/a.css"},"resources/js/app.js":{"file":"assets/a.js"}}`)},
 		"build/assets/a.css": {Data: []byte("a{}")}, "img/logo.svg": {Data: []byte(`<svg viewBox="0 0 1 1"/>`)}, "index.php": {Data: []byte("<?php")}}
+	if cfg.Demo {
+		if err := demo.Install(t.Context(), e); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if b.server, err = New(e, public); err != nil {
 		t.Fatal(err)
 	}
