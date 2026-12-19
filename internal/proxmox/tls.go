@@ -26,7 +26,7 @@ var validHost = regexp.MustCompile(`^[^\s/]+$`)
 // NormalizeURL turns what the user typed into "https://host:port"; the port is 8006 without one.
 func NormalizeURL(raw string) (string, error) {
 	invalid := &Error{Message: "Ungültige Adresse."}
-	text := strings.TrimRight(strings.TrimSpace(raw), "/")
+	text := strings.TrimSpace(raw)
 	if l := strings.ToLower(text); !strings.HasPrefix(l, "http://") && !strings.HasPrefix(l, "https://") {
 		text = "https://" + text
 	}

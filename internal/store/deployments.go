@@ -95,6 +95,11 @@ func (s *Store) Deployment(ctx context.Context, id int64) (*Deployment, error) {
 	return scanDeployment(s.DB.QueryRowContext(ctx, deploymentColumns+`WHERE d.id = ?`, id))
 }
 
+// DeploymentTx reads it inside a transaction.
+func (s *Store) DeploymentTx(ctx context.Context, tx *sql.Tx, id int64) (*Deployment, error) {
+	return scanDeployment(tx.QueryRowContext(ctx, deploymentColumns+`WHERE d.id = ?`, id))
+}
+
 // Filters of Deployments. A state is a filter as well.
 const (
 	All         = ""
@@ -297,11 +302,20 @@ func (s *Store) SetDeployment(ctx context.Context, id int64, f Fields) error {
 	return err
 }
 
-// SetDeploymentFrom changes a deployment only while it has the state; then runs in the same
+// SetDeploymentFrom changes a deployment only while it has the state ("" = any); then runs in the same
 // transaction. false = it no longer has the state.
-func (s *Store) SetDeploymentFrom(ctx context.Context, id int64, state string, f Fields, then func(*sql.Tx) error) (changed bool, err error) {
+func (s *Store) SetDeploymentFrom(ctx context.Context, id int64, state string, f Fields, then func(*sql.Tx) error) (bool, error) {
+	return s.setFrom(ctx, "deployments", id, state, f, then)
+}
+
+// SetRunFrom does the same with an update.
+func (s *Store) SetRunFrom(ctx context.Context, id int64, state string, f Fields, then func(*sql.Tx) error) (bool, error) {
+	return s.setFrom(ctx, "update_runs", id, state, f, then)
+}
+
+func (s *Store) setFrom(ctx context.Context, table string, id int64, state string, f Fields, then func(*sql.Tx) error) (changed bool, err error) {
 	err = s.Tx(ctx, func(tx *sql.Tx) error {
-		if changed, err = s.set(ctx, tx, "deployments", id, f, "status = ?", state); err != nil || !changed || then == nil {
+		if changed, err = s.set(ctx, tx, table, id, f, "? IN ('', status)", state); err != nil || !changed || then == nil {
 			return err
 		}
 		return then(tx)
@@ -423,6 +437,11 @@ func scanRun(row scanner) (*Run, error) {
 
 func (s *Store) Run(ctx context.Context, id int64) (*Run, error) {
 	return scanRun(s.DB.QueryRowContext(ctx, runColumns+`WHERE id = ?`, id))
+}
+
+// RunTx reads it inside a transaction.
+func (s *Store) RunTx(ctx context.Context, tx *sql.Tx, id int64) (*Run, error) {
+	return scanRun(tx.QueryRowContext(ctx, runColumns+`WHERE id = ?`, id))
 }
 
 // Runs are the newest updates of a deployment.

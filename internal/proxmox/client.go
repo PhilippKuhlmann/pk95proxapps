@@ -38,7 +38,8 @@ type Options struct {
 	Verify                    bool   // check the certificate with the public CAs; otherwise the pin counts
 	Pin                       string // "sha256//…"
 	Timeout                   time.Duration
-	PollInterval              time.Duration // between two looks at a running task
+	PollInterval              time.Duration     // between two looks at a running task
+	Transport                 http.RoundTripper // nil = the network; tests and the demo answer themselves
 }
 
 // Client talks to one server or cluster.
@@ -75,11 +76,15 @@ func New(o Options) (*Client, error) {
 		}
 	}
 	timeout := cmp.Or(o.Timeout, 30*time.Second)
-	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.TLSClientConfig = config
-	transport.TLSHandshakeTimeout = min(10*time.Second, timeout)
-	transport.IdleConnTimeout = 15 * time.Second // clients are made anew for every request of a user
-	transport.MaxIdleConnsPerHost = 8
+	transport := o.Transport
+	if transport == nil {
+		t := http.DefaultTransport.(*http.Transport).Clone()
+		t.TLSClientConfig = config
+		t.TLSHandshakeTimeout = min(10*time.Second, timeout)
+		t.IdleConnTimeout = 15 * time.Second // clients are made anew for every request of a user
+		t.MaxIdleConnsPerHost = 8
+		transport = t
+	}
 	return &Client{
 		Base:  base,
 		token: "PVEAPIToken=" + strings.TrimSpace(o.TokenID) + "=" + strings.TrimSpace(o.TokenSecret),
