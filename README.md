@@ -236,18 +236,23 @@ Betrieb ohne Core bleiben sie leer.
 ## Entwicklung
 
 Ein Programm in Go mit [templ](https://templ.guide)-Vorlagen, Tailwind 4 (Vite) und SQLite. Die Seiten sprechen
-mit dem Browser-Skript von Livewire und Alpine (`internal/live`). Der PHP-Code von 1.x liegt vorerst noch daneben.
+mit dem Browser-Skript von Livewire und Alpine (`internal/live`). 1.x war in PHP geschrieben;
+sein Code steht unter dem Tag `v1.7.0`.
 
 ```bash
 npm install && npm run build
 PK95_DEMO=1 PK95PROXAPPS_LISTEN=127.0.0.1:8080 go run .
 go test -race ./...
+gofmt -l main.go internal
 ```
 
+- `main.go` startet das Programm, `internal/` enthält Seiten, API, Bereitstellung, Updates und die Anbindung an Proxmox.
+  `catalog/` sind die Apps, `resources/` Stile, Skripte und die Grundeinrichtung eines Containers.
 - Ohne Proxmox entwickeln: `go run ./internal/pvetest/devserver` startet mit Beispieldaten und einem
   nachgebauten Cluster auf 127.0.0.1:8095.
 - `sh tools/upgrade/ci.sh <Image von 1.x> <Image von 2.0>` prüft Umstieg und Rückweg mit beiden Programmen und
-  erfundenen Daten (braucht Docker unter Linux); in der CI läuft das bei jedem Pull Request.
+  erfundenen Daten (braucht Docker unter Linux); in der CI läuft das bei jedem Pull Request. `old.php` läuft dabei im
+  Image von 1.x und ist die einzige PHP-Datei hier.
 - Nach Änderungen an `*.templ` die Go-Dateien neu erzeugen und mit einchecken:
   `go run github.com/a-h/templ/cmd/templ@v0.3.1118 generate`.
 - Image aus dem Quellcode bauen: `docker compose up -d --build` mit der `docker-compose.yml` im Repo.

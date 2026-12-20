@@ -1,10 +1,11 @@
 .git
 .env
+.env.*
+.DS_Store
+*.log
+*.sqlite*
+CLAUDE.local.md
 node_modules
-vendor
-tests
 public/build
-public/hot
 storage
-database/database.sqlite
-bootstrap/cache/*.php
+vendor

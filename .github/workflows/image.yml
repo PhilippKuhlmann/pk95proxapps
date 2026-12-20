@@ -29,30 +29,10 @@ jobs:
       - run: go vet ./...
       - run: go test -race ./...
 
-  # The PHP code of 1.x, as long as it lies here.
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.4'
-          coverage: none
-      - run: composer install --no-interaction --prefer-dist
-      # The views include the Vite build (public/build/manifest.json).
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci && npm run build
-      - run: cp .env.example .env && php artisan key:generate
-      - run: php artisan test
-      - run: vendor/bin/pint --test
-
   # Pull requests build the image too (without login or push), start it and check it,
   # so a broken Dockerfile or entrypoint shows before the release tag.
   image:
-    needs: [go, test]
+    needs: go
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

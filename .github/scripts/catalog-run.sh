@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Runs a catalog script the way SshRunner runs it in the container: variables from an env file,
-# then "set -euo pipefail", DEBIAN_FRONTEND=noninteractive and cd /root (see SshRunner::runScript).
+# Runs a catalog script the way internal/remote runs it in the container: variables from an env file,
+# then "set -euo pipefail", DEBIAN_FRONTEND=noninteractive and cd /root (see Machine.Run there).
 # Usage: sudo catalog-run.sh <env-file> <script>
 set -u
 env_file=$(realpath "$1")

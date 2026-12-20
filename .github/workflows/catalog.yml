@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      # The catalog scripts have no shebang: SshRunner runs them with bash.
+      # The catalog scripts have no shebang: internal/remote runs them with bash.
       - run: shellcheck --version && shellcheck -s bash -S error catalog/*/install.sh catalog/*/update.sh .github/scripts/*.sh
       # authentik must step through the release lines one at a time.
       - run: .github/scripts/test-authentik-lines.sh
