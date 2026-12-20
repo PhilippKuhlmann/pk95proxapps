@@ -153,6 +153,9 @@ func sample(t tb, s *store.Store, c *store.Connection) (*pvetest.Cluster, *store
 	going := pvetest.Deployment(t, s, c.ID, 2060, done(store.Fields{"hostname": "geht", "ip": "192.0.2.60", "status": store.Removing, "step": "r_stop"}))
 	restored := pvetest.Deployment(t, s, c.ID, 2061, done(store.Fields{"hostname": "zurueck", "ip": "192.0.2.61", "app_version": "v0.108.0"}))
 	stopping := pvetest.Deployment(t, s, c.ID, 2062, done(store.Fields{"hostname": "faehrt-runter", "ip": "192.0.2.62"}))
+	if _, err := s.DB.Exec(`UPDATE deployments SET created_at = '2026-12-01 10:50:00' WHERE finished_at IS NOT NULL`); err != nil { // not after the end
+		t.Fatal(err)
+	}
 	for _, l := range [][2]string{{"r_check", "Entfernen von Container 2060 eingeplant."}, {"r_stop", "Stoppe Container 2060 …"}} {
 		if err := s.AddLog(ctx, going.ID, 0, "info", l[0], l[1]); err != nil {
 			t.Fatal(err)

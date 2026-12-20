@@ -83,7 +83,7 @@ func Deployment(t testing.TB, s *store.Store, connection int64, vmid int, f stor
 			"rootfs_storage": "local-lvm", "template_storage": "local", "template": "", "profile_id": nil,
 			"net": doc.Doc{"mode": "static", "ip": "192.0.2.53", "prefix": 24, "gateway": "192.0.2.1", "bridge": "vmbr0", "vlan": nil,
 				"dns": "192.0.2.1", "searchdomain": "", "firewall": false},
-			"unprivileged": true, "nesting": true, "onboot": true, "tags": "proxapps", "ssh_keys": "", "apt_upgrade": true,
+			"unprivileged": true, "nesting": true, "onboot": true, "tags": "pk95proxapps", "ssh_keys": "", "apt_upgrade": true,
 			"destroy_on_failure": false, "timezone": "Europe/Berlin", "params": doc.Doc{"ADMIN_USER": "admin", "WEB_PORT": "80"}}}
 	err := s.CreateDeployment(ctx, d, store.Secrets{RootPassword: RootPassword, Params: map[string]string{"ADMIN_PASS": AppPassword}},
 		"Eingeplant.", func(*sql.Tx) error { return nil })

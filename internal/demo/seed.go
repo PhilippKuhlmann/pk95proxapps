@@ -148,6 +148,10 @@ func (x *sample) save(ctx context.Context, s *store.Store, app *catalog.App, con
 		}
 		values[p.Key] = params.Str(p.Key)
 	}
+	// what the installation itself reports
+	values["ACCESS_URL"] = "https://" + domain + "/"
+	values["UPSTREAM_URL"] = fmt.Sprintf("http://%s:%s", ip, values["WEB_PORT"])
+	values["LOGIN_HINT"] = "Anmeldung mit deinem AD-Konto."
 	if key := app.Access.Str("password_param"); key != "" { // also one that only the installation knows
 		secrets[key] = x.password
 	}

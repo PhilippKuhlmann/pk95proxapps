@@ -99,6 +99,15 @@ var harmless = map[string][]string{
 	"deployment":      {"refreshLive", "toggleReveal"},
 }
 
+func TestDemoNotesAreFilledIn(t *testing.T) {
+	b := visitor(t)
+	if n := b.count(`SELECT count(*) FROM deployments WHERE result GLOB '*{[A-Z]*'`); n != 0 {
+		t.Error("Platzhalter in den Hinweisen:", n)
+	}
+	b.open(page(2), "deployment").shows("https://vault.muster.example/admin")
+	b.open(page(4), "deployment").hides("{ACCESS_URL}", "{LOGIN_HINT}")
+}
+
 func TestDemoRefusesEveryActionThatWrites(t *testing.T) {
 	b := visitor(t)
 	before := b.stored()

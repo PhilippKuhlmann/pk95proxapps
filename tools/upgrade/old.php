@@ -19,13 +19,14 @@ use App\Models\User;
 use App\Services\Deploy\ContainerManager;
 use App\Services\Deploy\DeploymentLogger;
 use App\Support\Settings;
+use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 $root = getenv('PK95_ROOT') ?: '/app';
 require $root.'/vendor/autoload.php';
 $laravel = require $root.'/bootstrap/app.php';
-$laravel->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+$laravel->make(Kernel::class)->bootstrap();
 
 $args = array_slice($argv, 2);
 $out = match ($argv[1] ?? '') {
@@ -47,7 +48,7 @@ function seed(string $url, string $fingerprint, string $pin, string $secret): ar
     User::query()->create(['username' => 'beispiel', 'password' => 'beispiel-passwort-1']);
     foreach ([
         'vmid_min' => 200, 'vmid_max' => 899999, 'timezone' => 'Europe/Vienna', 'default_tags' => 'pk95proxapps;lab', 'apt_upgrade' => false,
-        'destroy_on_failure' => true, 'authorized_keys' => "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleExampleExampleExampleExampleExampleExa beispiel@example.com",
+        'destroy_on_failure' => true, 'authorized_keys' => 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleExampleExampleExampleExampleExampleExa beispiel@example.com',
         'auto_update_time' => '04:15', 'auto_rollback' => false, 'keep_snapshots' => 4,
     ] as $key => $value) {
         Settings::put($key, $value);
