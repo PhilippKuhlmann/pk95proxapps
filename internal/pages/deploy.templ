@@ -17,11 +17,13 @@ templ deployView(c *live.Ctx, p *deploy) {
 				Bevor du { p.product.Name } ausrollen kannst, lege eine Verbindung zu deinem Proxmox-Server an.
 			}
 		}
-		<form x-data="secretFields" wire:submit="submit(secrets())" x-on:keydown.meta.enter.prevent="$el.requestSubmit()" x-on:keydown.ctrl.enter.prevent="$el.requestSubmit()" class="m-3 grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
+		<form wire:key="form" x-data="secretFields" wire:submit="submit(secrets())" x-on:keydown.meta.enter.prevent="$el.requestSubmit()" x-on:keydown.ctrl.enter.prevent="$el.requestSubmit()" class="m-3 grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
 			@ui.Panel(ui.P{Class: "min-w-0 p-5 sm:p-6"}) {
-				if len(c.Errors) > 0 {
-					@ui.Banner(c.Errors.First("_form"), "Bitte die rot markierten Felder prüfen.")
-				}
+				<div wire:key="errors">
+					if len(c.Errors) > 0 {
+						@ui.Banner(c.Errors.First("_form"), "Bitte die rot markierten Felder prüfen.")
+					}
+				</div>
 				@target(p)
 				@identity(p)
 				@sizes(c, p)
@@ -84,13 +86,15 @@ func pick(id, name string, more ui.A) ui.In {
 
 templ target(p *deploy) {
 	@ui.Section("Ziel", true)
-	if p.Problem != "" {
-		<div class="mt-3 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700/60 dark:bg-amber-900/20 dark:text-amber-200" role="alert" wire:key="problem">
-			@ui.Icon(ui.I{Name: "warn", Class: "mt-0.5 h-4 w-4 shrink-0"})
-			<span class="min-w-0 flex-1 wrap-anywhere">Proxmox-Abfrage fehlgeschlagen: { p.Problem }</span>
-			<button type="button" wire:click="loadNodes" class="shrink-0 text-sm font-medium text-amber-900 underline dark:text-amber-200">Erneut versuchen</button>
-		</div>
-	}
+	<div wire:key="problem">
+		if p.Problem != "" {
+			<div class="mt-3 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700/60 dark:bg-amber-900/20 dark:text-amber-200" role="alert">
+				@ui.Icon(ui.I{Name: "warn", Class: "mt-0.5 h-4 w-4 shrink-0"})
+				<span class="min-w-0 flex-1 wrap-anywhere">Proxmox-Abfrage fehlgeschlagen: { p.Problem }</span>
+				<button type="button" wire:click="loadNodes" class="shrink-0 text-sm font-medium text-amber-900 underline dark:text-amber-200">Erneut versuchen</button>
+			</div>
+		}
+	</div>
 	<div class={ twoColumns }>
 		@ui.Field(ui.F{Label: "Proxmox-Verbindung", For: "f-conn", Field: "v.connection_id", Required: true}) {
 			@ui.Select(pick("f-conn", "connection_id", nil)) {

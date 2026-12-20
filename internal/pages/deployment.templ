@@ -29,7 +29,7 @@ templ singleView(c *live.Ctx, p *single) {
 		} else if d.Result.ContainerRemoved {
 			<div class="m-3 text-sm text-gray-600 dark:text-gray-400">Container wurde auf Proxmox entfernt.</div>
 		}
-		<div class="m-3 grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_24rem]">
+		<div wire:key="columns" class="m-3 grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_24rem]">
 			<div class="flex min-w-0 flex-col gap-3">
 				if d.Status == "success" {
 					@ready(p)
@@ -202,9 +202,10 @@ templ reveal(revealed bool) {
 	</button>
 }
 
-// console is the log. The script adds the new lines, so the page leaves it alone when it renders again.
+// console is the log. The script adds the new lines, so the page leaves it alone when it renders again. Its key and
+// that of the columns around it let the browser find it when sections above come and go: else it starts empty.
 templ console(lines []logLine) {
-	<div wire:ignore x-data={ "deploymentLog(" + ui.JS(lines) + ")" } x-on:log-lines.window="append($event.detail.lines)" class="overflow-hidden rounded-xl border border-gray-800 shadow-xs">
+	<div wire:ignore wire:key="log" x-data={ "deploymentLog(" + ui.JS(lines) + ")" } x-on:log-lines.window="append($event.detail.lines)" class="overflow-hidden rounded-xl border border-gray-800 shadow-xs">
 		<div class="flex items-center justify-between gap-3 bg-gray-900 px-4 py-2 text-xs text-gray-400">
 			<span class="inline-flex items-center gap-2 font-semibold uppercase tracking-wide">
 				@ui.Icon(ui.I{Name: "terminal", Class: "h-4 w-4"})

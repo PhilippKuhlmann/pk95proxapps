@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"pk95proxapps/internal/live"
 	"slices"
 )
@@ -112,11 +113,12 @@ templ GuestLabel(text, forID string) {
 	<label for={ forID } class="block font-mono text-[11px] uppercase tracking-[0.12em] text-gray-500 dark:text-gray-400">{ text }</label>
 }
 
+// Field is a field with its label and messages. The key keeps it, with what was typed, when others come and go.
 templ Field(f F) {
 	<div
 		class={ cls("flex min-w-0 flex-col", f.Class) }
-		if f.Key != "" {
-			wire:key={ f.Key }
+		if key := cmp.Or(f.Key, f.For); key != "" {
+			wire:key={ key }
 		}
 	>
 		<div class="flex min-h-5 items-center justify-between gap-2">

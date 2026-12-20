@@ -130,6 +130,22 @@ func TestFormSaysWhatIsWrong(t *testing.T) {
 	p.set("v.hostname", "gut").hides("Gültiger Hostname")
 }
 
+// Only the browser has what was typed into a password field. Messages and fields come and go around it, so what
+// stays needs a place the browser finds again: else it builds the fields anew, and empty.
+func TestFormsKeepWhatWasTyped(t *testing.T) {
+	b := member(t)
+	rollOut := []string{`<form wire:key="form"`, `<div wire:key="errors">`, `<div wire:key="problem">`, `wire:key="f-param_ADMIN_PASS"`, `wire:key="f-rootpw"`, `wire:key="f-vlan"`}
+	p := b.open("/apps/adguard-home", "deploy").has(rollOut...)
+	p.call("submit", step{}).shows("Bitte die rot markierten Felder prüfen.").has(rollOut...)
+	p.call("setNetMode", "dhcp").lacks(`wire:key="ip"`).has(rollOut...)
+
+	connect := []string{`<div wire:key="errors">`, `wire:key="f-secret"`, `wire:key="help"`}
+	p = b.open("/connections/new", "connection-form").has(connect...)
+	p.set("form.name", "Homelab").set("form.url", "pve.test").set("form.token_id", "proxapps@pve!deploy").call("setTls", "verify")
+	b.pve.Set("GET /version", unauthorized)
+	p.call("save", step{"token_secret": "aaaa-bbbb"}).shows("Anmeldung fehlgeschlagen").has(connect...)
+}
+
 func TestFormChecksWhileTyping(t *testing.T) {
 	b := member(t)
 	b.connection()
@@ -271,6 +287,16 @@ func TestAnActiveDeploymentIsFollowed(t *testing.T) {
 	if d = b.reload(d); !d.CancelRequested || d.Status != store.Running {
 		t.Errorf("nach dem Abbrechen: %+v", d)
 	}
+}
+
+// The log keeps its lines in the browser, which finds it by these keys when sections above it come and go.
+func TestTheLogStaysInPlace(t *testing.T) {
+	b := member(t)
+	keys := []string{`<div wire:key="columns"`, `<div wire:ignore wire:key="log"`}
+	d := b.finished(b.connection().ID, 2053, nil)
+	p := b.open(page(d.ID), "deployment").has(`wire:key="ready"`).has(keys...)
+	p.call("destroyContainer").lacks(`wire:key="ready"`).has(`aria-label="Fortschritt beim Entfernen"`).has(keys...)
+	b.open(page(b.deployment(0, 2054, store.Fields{"status": store.Failed, "error": "kaputt"}).ID), "deployment").has(keys...)
 }
 
 func TestCancellingAQueuedDeployment(t *testing.T) {

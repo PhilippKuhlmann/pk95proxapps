@@ -71,7 +71,9 @@ templ connectionRow(s *connection) {
 templ connectionFormView(p *connectionPage) {
 	@formPage("save(secrets())", "/connections", ui.When(p.ID != 0, "Verbindung bearbeiten", "Neue Proxmox-Verbindung"), connectionFoot(p)) {
 		<p class="mt-1 text-sm text-gray-500 dark:text-gray-400">PK95 ProxApps spricht die Proxmox-API mit einem API-Token an. Ein einzelner Node oder ein Cluster-Mitglied genügt.</p>
-		@ui.FieldError("_form", "mt-4", true)
+		<div wire:key="errors">
+			@ui.FieldError("_form", "mt-4", true)
+		</div>
 		<div class="mt-4 grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
 			@ui.TextField(ui.T{Model: "form.name", ID: "f-name", Label: "Name", Required: true, Attrs: ui.A{"placeholder": "z. B. Homelab-Cluster", "autofocus": true}})
 			@ui.Field(ui.F{Label: "Adresse", For: "f-url", Field: "form.url", Help: "Port 8006 wird ergänzt, wenn er fehlt.", Required: true}) {
