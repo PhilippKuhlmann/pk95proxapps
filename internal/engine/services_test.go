@@ -230,6 +230,12 @@ func TestOwned(t *testing.T) {
 		{"andere Nummer", doc.Doc{"hostname": "adguard", "tags": "pk95proxapps;pk95proxapps-d70", "description": "Deployment #70"}, false},
 		{"anderer Name", doc.Doc{"hostname": "dns", "tags": "pk95proxapps;pk95proxapps-d7"}, false},
 		{"ohne unser Tag", doc.Doc{"hostname": "adguard", "tags": "pk95proxapps-d7"}, false},
+		{"nur das allgemeine Tag", doc.Doc{"hostname": "adguard", "tags": "pk95proxapps"}, false},
+		{"anders geschrieben", doc.Doc{"hostname": "adguard", "tags": "PROXAPPS,pk95proxapps-d7"}, true},
+		{"altes Tag, neue Nummer", doc.Doc{"hostname": "adguard", "tags": "proxapps;pk95proxapps-d7"}, true},
+		{"altes Tag, Beschreibung", doc.Doc{"hostname": "adguard", "tags": "proxapps", "description": "Deployment #7"}, true},
+		{"nur Nummern", doc.Doc{"hostname": "adguard", "tags": "proxapps-d7;pk95proxapps-d7"}, false},
+		{"leer", doc.Doc{}, false},
 		{"fremd", doc.Doc{"hostname": "adguard"}, false},
 	} {
 		if owned(c.conf, d) != c.want {
@@ -251,6 +257,9 @@ func TestSteps(t *testing.T) {
 	}
 	if d.Status, d.Step = store.Success, "done"; DeployState(d, "verify") != Done {
 		t.Error("fertig")
+	}
+	if d.Status, d.Step = store.Cancelled, "base"; DeployState(d, "base") != Broken || DeployState(d, "install") != Pending {
+		t.Error("abgebrochen")
 	}
 	if d.Status, d.Step = store.Queued, "validate"; DeployState(d, "validate") != Pending {
 		t.Error("eingeplant")
@@ -475,6 +484,31 @@ func TestRemove(t *testing.T) {
 		"Stoppe Container 9001 …", "Lösche Container 9001 samt Disks auf pve1 …", "removing disk", "Gebe VMID und IP frei …",
 		"Container 9001 wurde entfernt."}) {
 		t.Error(said)
+	}
+	if len(v.pve.Calls("POST "+lxcPath(d)+"/status/stop")) != 1 {
+		t.Error("nicht gestoppt")
+	}
+}
+
+func TestContainerThatDoesNotStopIsKept(t *testing.T) {
+	v := setup(t)
+	told := 0
+	v.core(func(*http.Request) (int, string) { told++; return 202, "" })
+	d := v.deployment(9001, pvetest.Finished())
+	v.own(d, "running")
+	v.pve.Task("POST "+lxcPath(d)+"/status/stop", "UPID:pve1:stop", "timeout")
+	if err := v.Remove(ctx, d.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.Jobs.RunAll(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if d = v.reload(d); d.Status != store.Success || d.Step != "done" || d.Result.Str("removal_step") != "r_stop" ||
+		d.Result.Str("removal_error") != "Stoppen fehlgeschlagen: timeout" || d.Result.Bool("container_removed") {
+		t.Errorf("%+v", d)
+	}
+	if len(v.pve.Calls("DELETE ")) != 0 || told != 0 {
+		t.Error("trotzdem gelöscht oder gemeldet", told)
 	}
 }
 
@@ -781,5 +815,18 @@ func TestSendEvent(t *testing.T) {
 	}
 	if want := "POST http://core.test/api/v1/events Bearer " + coreToken + ` {"body":null,"data":[],"type":"deployment.succeeded"}`; sent[0] != want {
 		t.Error(sent[0])
+	}
+}
+
+// What PK95 does to a container it cannot look at is nothing.
+func TestUnreadableContainerIsNotTouched(t *testing.T) {
+	v := setup(t)
+	d := v.deployment(9001, pvetest.Finished())
+	v.pve.Set("GET "+lxcPath(d)+"/config", pvetest.Answer{Status: 500, Body: "{}"})
+	if _, err := v.Action(ctx, d.ID, "stop"); err == nil {
+		t.Error("trotzdem gestoppt")
+	}
+	if len(v.pve.Calls("POST ")) != 0 || len(v.pve.Calls("DELETE ")) != 0 {
+		t.Error(v.pve.Calls(""))
 	}
 }

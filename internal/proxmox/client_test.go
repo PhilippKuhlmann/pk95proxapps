@@ -10,6 +10,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"maps"
 	"math/big"
 	"net/http"
@@ -59,7 +60,7 @@ func TestNormalizeURL(t *testing.T) {
 			t.Errorf("%q: %q, %v", in, got, err)
 		}
 	}
-	for _, in := range []string{"", "https://", "a b"} {
+	for _, in := range []string{"", "https://", "a b", "pve.test:99999", "pve.test:0"} {
 		if _, err := NormalizeURL(in); err == nil || err.Error() != "Ungültige Adresse." {
 			t.Errorf("%q: %v", in, err)
 		}
@@ -122,6 +123,9 @@ func TestPinIsCheckedBeforeTheTokenIsSent(t *testing.T) {
 	}
 	if len(seen) != 0 || !strings.HasPrefix(cert.Pin, "sha256//") || len(cert.Fingerprint) != 95 {
 		t.Fatal(seen, cert)
+	}
+	if sum := sha256.Sum256(server.Certificate().Raw); cert.Fingerprint != strings.ReplaceAll(strings.ToUpper(fmt.Sprintf("% x", sum)), " ", ":") {
+		t.Error(cert.Fingerprint)
 	}
 	get := func(pin string) error {
 		c, err := New(Options{URL: server.URL, TokenID: "a@pve!b", TokenSecret: "geheim-0815", Pin: pin, Timeout: 5 * time.Second})
@@ -222,7 +226,7 @@ func TestErrors(t *testing.T) {
 	}
 
 	cluster.Set("POST /nodes/pve1/lxc", pvetest.Answer{Status: 400, Body: `{"data":null,"errors":{"hostname":"invalid format\n"}}`})
-	_, err = c.CreateLXC(ctx, "pve1", Params{"hostname": "x_y", "nameserver": nil, "start": false})
+	_, err = c.CreateLXC(ctx, "pve1", Params{"hostname": "x_y", "nameserver": nil, "password": "", "pool": "", "searchdomain": nil, "start": false})
 	if !errors.As(err, &e) || e.Status != 400 || e.Errors.Str("hostname") != "invalid format\n" ||
 		e.Message != "Proxmox-API POST /nodes/pve1/lxc → 400 Bad Request: hostname: invalid format" {
 		t.Fatal(err)

@@ -4,12 +4,15 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"pk95proxapps/internal/demo"
+	"pk95proxapps/internal/remote"
 	"pk95proxapps/internal/store"
 )
 
@@ -164,6 +167,16 @@ func TestDemoRefusesEveryWriteRoute(t *testing.T) {
 	change := url.Values{"current": {demo.Password}, "password": {"etwas-neues-1"}, "password2": {"etwas-neues-1"}}
 	res, _ := b.post("/profile", "/profile", change)
 	b.leads(res, "/") // without the page it came from
+	_, form := b.get("/profile")
+	sent := url.Values{"_token": {csrf.FindStringSubmatch(form)[1]}, "current": {demo.Password}}
+	back, err := http.NewRequest("POST", b.base+"/profile", strings.NewReader(sent.Encode()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	back.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	back.Header.Set("Referer", b.base+"/profile")
+	res, _ = b.do(back, nil)
+	b.leads(res, "/profile")
 	if _, body := b.get("/profile"); !strings.Contains(body, demo.Message) {
 		t.Error("keine Meldung")
 	}
@@ -270,4 +283,43 @@ func TestWithoutDemoNothingIsLocked(t *testing.T) {
 		t.Error("gesperrt ohne Demo")
 	}
 	b.wants(200, "PUT", "/api/settings", step{"timezone": "UTC"})
+}
+
+// A new address that writes must not be forgotten here, so the list comes from the code itself.
+func TestDemoRefusesWhateverWrites(t *testing.T) {
+	b := visitor(t)
+	before := b.stored()
+	var found []string
+	for _, file := range []string{"web.go", "../api/api.go"} {
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range regexp.MustCompile(`"((?:POST|PUT|PATCH|DELETE) /[^"]+)"`).FindAllStringSubmatch(string(raw), -1) {
+			found = append(found, m[1])
+		}
+	}
+	if len(found) < 25 {
+		t.Fatal(found)
+	}
+	for _, route := range found {
+		switch route {
+		case "POST /login", "POST /logout", "POST /api/apps/{id}/form", "POST /api/profiles/preview", "POST /core/backup/prepare": // change nothing that stays, the last is closed without PK95 Core
+			continue
+		}
+		method, path, _ := strings.Cut(route, " ")
+		if out := b.wants(403, method, strings.ReplaceAll(path, "{id}", "1"), step{}); out["error"] != demo.Message {
+			t.Errorf("%s: %v", route, out)
+		}
+	}
+	if b.stored() != before {
+		t.Error("die Datenbank hat sich geändert")
+	}
+}
+
+func TestDemoHasNoSSH(t *testing.T) {
+	b := visitor(t)
+	if _, err := b.server.engine.SSH(t.Context(), remote.Target{Address: "192.0.2.51:22", Timeout: time.Second}); err == nil {
+		t.Error("eine Verbindung aus der Demo")
+	}
 }

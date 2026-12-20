@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"pk95proxapps/internal/laravel"
+	"pk95proxapps/internal/store"
 )
 
 func account(more ...string) url.Values {
@@ -116,12 +118,16 @@ func TestEmptyCodeFileLetsNobodyIn(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(file, nil, 0o600); err != nil {
+	if err := os.WriteFile(file, nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	b.post("/setup", "/setup", account("code", ""))
 	if b.count(`SELECT count(*) FROM users`) != 0 {
 		t.Error("ein Konto ohne Code")
+	}
+	code, err := EnsureSetupCode(t.Context(), b.server.cfg, b.store)
+	if info, stat := os.Stat(file); err != nil || code == "" || stat != nil || info.Mode().Perm() != 0o600 {
+		t.Error("der neue Code ist nicht geschützt:", err, stat)
 	}
 }
 
@@ -136,6 +142,9 @@ func TestOnlyOneOfTwoSetupsWins(t *testing.T) {
 	}
 	res.Body.Close()
 	b.leads(res, "/login")
+	if _, err := b.store.CreateFirstUser(t.Context(), "third", password); !errors.Is(err, store.ErrNotFound) {
+		t.Error("noch ein erstes Konto:", err)
+	}
 	if b.count(`SELECT count(*) FROM users`) != 1 {
 		t.Error("zwei erste Konten")
 	}
@@ -417,5 +426,32 @@ func TestExpiredSessionsGo(t *testing.T) {
 	b.leads(res, "/login")
 	if err := b.store.PruneSessions(context.Background()); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Without a file with a code, as in a development setup, the first visitor creates the account.
+func TestSetupWithoutACode(t *testing.T) {
+	b := start(t, nil)
+	res, _ := b.post("/setup", "/setup", account())
+	b.leads(res, "/connections/new")
+	if b.count(`SELECT count(*) FROM users`) != 1 {
+		t.Error("kein Konto")
+	}
+}
+
+func TestCookieBehindAProxyWithHTTPS(t *testing.T) {
+	b := start(t, map[string]string{"TRUSTED_PROXIES": "127.0.0.1"})
+	b.user("admin", password)
+	for proto, want := range map[string]bool{"https": true, "HTTPS": true, "https, http": true, "http, https": false, "": false} {
+		r, err := http.NewRequest("GET", b.base+"/login", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Header.Set("X-Forwarded-Proto", proto)
+		b.clean()
+		res, _ := b.do(r, nil)
+		if cookies := res.Cookies(); len(cookies) != 1 || cookies[0].Secure != want {
+			t.Errorf("%q: %v", proto, cookies)
+		}
 	}
 }

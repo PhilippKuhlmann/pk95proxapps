@@ -305,7 +305,7 @@ func TestCheckBuildsTheSpec(t *testing.T) {
 		t.Errorf("%s\nstatt %s", a, b)
 	}
 	pw := p.secrets.Params["ADMIN_PASS"]
-	if len(pw) != 20 || !strings.ContainsAny(pw, "abcdefghijklmnopqrstuvwxyz") || !strings.ContainsAny(pw, "0123456789") || p.secrets.RootPassword != "" {
+	if len(pw) != 20 || !strings.ContainsAny(pw, "abcdefghijklmnopqrstuvwxyz") || !strings.ContainsAny(pw, "0123456789") || !strings.ContainsAny(pw, "ABCDEFGHIJKLMNOPQRSTUVWXYZ") || p.secrets.RootPassword != "" {
 		t.Error("erzeugtes Passwort:", len(pw))
 	}
 }
@@ -318,7 +318,7 @@ func TestCheckWithDHCP(t *testing.T) {
 		t.Fatal(wrong, err)
 	}
 	net := p.spec.Sub("net")
-	if net["ip"] != nil || net["gateway"] != nil || net["prefix"] != 24 || p.spec.Sub("params").Str("WEB_PORT") != "8080" ||
+	if net["ip"] != nil || net["gateway"] != nil || net["prefix"] != 24 || p.spec.Sub("params").Str("WEB_PORT") != "8080" || p.spec.Sub("params").Str("ADMIN_USER") != "chef" ||
 		p.secrets.RootPassword != "Root12345" || p.secrets.Params["ADMIN_PASS"] != "LongEnough1" {
 		t.Error(p.spec)
 	}

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"pk95proxapps/internal/doc"
+	"pk95proxapps/internal/engine"
 	"pk95proxapps/internal/pvetest"
 	"pk95proxapps/internal/store"
 )
@@ -138,7 +139,8 @@ func TestFormChecksWhileTyping(t *testing.T) {
 	p.set("v.ip", "kaputt").holds("checks.ip.msg", "keine gültige IPv4-Adresse")
 
 	p.set("v.ip", "192.0.2.20").set("v.vmid", "101").set("v.prefix", "24").call("submit")
-	p.shows("Die VMID 101 ist bereits vergeben.")
+	p.shows("Die VMID 101 ist bereits vergeben.", "Nächste freie IP")
+	p.set("v.vmid", "").call("submit").shows("VMID zwischen 100 und 999999999.")
 	p.shows("Bereits vergeben an 101 dns.")
 }
 
@@ -314,6 +316,12 @@ func TestContainerActions(t *testing.T) {
 		p.call("action", "start").notice("error", "Aktion nicht möglich.")
 	}
 
+	d := b.finished(conn, 2054, nil)
+	b.pve.Task("POST /nodes/pve1/lxc/2054/status/shutdown", "UPID:pve1:down", "OK")
+	b.pve.Set("GET /nodes/pve1/lxc/2054/config", pvetest.M{"hostname": d.Hostname, "tags": fmt.Sprintf("%s;%s-d%d", engine.Tag, engine.Tag, d.ID)})
+	b.pve.Set("GET /nodes/pve1/lxc/2054/status/current", pvetest.M{"status": "stopped"})
+	b.open(page(d.ID), "deployment").call("action", "shutdown").notice("success", "Container 2054 heruntergefahren.")
+
 	// the steps of the removal stay, the button goes
 	open(store.Fields{"status": store.Removed, "step": "done", "result": doc.Doc{"container_created": true}}).
 		has(`aria-label="Fortschritt beim Entfernen"`).lacks("$wire.destroyContainer()", "action('shutdown')")
@@ -453,6 +461,9 @@ func TestEditingAConnection(t *testing.T) {
 	if slices.ContainsFunc(b.pve.Calls(""), func(r pvetest.Request) bool { return r.Host == "other.test:8006" }) {
 		t.Error("das Geheimnis ging an die neue Adresse")
 	}
+	if c, err := b.store.Connection(t.Context(), conn.ID); err != nil || c.URL != "https://pve.test:8006" || secret() != pvetest.TokenSecret {
+		t.Error("die Ablehnung hat etwas geändert:", err)
+	}
 	if res, _ := b.get("/connections/99/edit"); res.StatusCode != 404 {
 		t.Errorf("unbekannte Verbindung: %d", res.StatusCode)
 	}
@@ -482,6 +493,7 @@ func TestSettingsPage(t *testing.T) {
 		t.Error("kein neuer Schlüssel")
 	}
 	p.call("deleteProfile", 1).notice("success", "Netzwerkprofil gelöscht.").hides("Server-VLAN")
+	p.call("deleteProfile", 1).notice("success", "Netzwerkprofil gelöscht.") // another tab was faster
 }
 
 func TestNetworkProfiles(t *testing.T) {

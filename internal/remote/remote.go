@@ -55,10 +55,12 @@ func (e *Error) Error() string { return e.Message }
 const (
 	dialTimeout    = 8 * time.Second
 	commandTimeout = 30 * time.Second // for the small commands around a script
-	grace          = 30 * time.Second // on top of the limit the container itself keeps
 	keepAlive      = 20 * time.Second
 	maxLine        = 64 << 10
 )
+
+// grace comes on top of the limit the container itself keeps.
+var grace = 30 * time.Second
 
 // Connect tries until the container lets the program in. A wrong host key ends it at once, before the
 // program signs in: something else answers at that address.

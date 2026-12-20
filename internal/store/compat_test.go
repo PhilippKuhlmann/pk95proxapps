@@ -304,6 +304,15 @@ func TestOldTagMovesOnce(t *testing.T) {
 	if got := run(); got != "pk95proxapps;lab" {
 		t.Errorf("%q", got)
 	}
+	if err := s.PutState(ctx, "default_tags", "web"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.DB.Exec(`DELETE FROM migrations WHERE migration = ?`, tagMigration); err != nil {
+		t.Fatal(err)
+	}
+	if got := run(); got != "web" {
+		t.Errorf("ohne das alte Tag geändert: %q", got)
+	}
 }
 
 func TestUpdatesADatabaseOf10(t *testing.T) {
@@ -424,5 +433,45 @@ func TestOneDefaultProfile(t *testing.T) {
 	}
 	if err := s.DeleteProfile(ctx, 99); !errors.Is(err, ErrNotFound) {
 		t.Error(err)
+	}
+}
+
+func TestDefaultsAndRawValues(t *testing.T) {
+	s, ctx := openNew(t), context.Background()
+	v, err := s.Settings(ctx)
+	if err != nil || v.VMIDMin != 100 || v.VMIDMax != 999999 || v.VMIDPattern != "{o3}{o4:03}" || v.Timezone != "Europe/Berlin" || v.DefaultTags != "pk95proxapps" ||
+		!v.AptUpgrade || v.DestroyOnFailure || v.AutoUpdateEnabled || v.AutoUpdateTime != "03:00" || !v.SnapshotBeforeUpdate || !v.AutoRollback || v.KeepSnapshots != 3 {
+		t.Errorf("%+v %v", v, err)
+	}
+	for _, min := range []int{200, 300} {
+		v.VMIDMin = min
+		if err := s.SaveSettings(ctx, v, "vmid_min"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var rows, value int
+	if err := s.DB.QueryRow(`SELECT count(*), max(CAST(value AS integer)) FROM settings WHERE key = 'vmid_min'`).Scan(&rows, &value); err != nil || rows != 1 || value != 300 {
+		t.Error(rows, value, err)
+	}
+
+	c := &Connection{Name: "pve", URL: "https://pve.test:8006", TokenID: "root@pam!x", TLSMode: "pin"}
+	if err := s.SaveConnection(ctx, c, "ganz-geheim"); err != nil {
+		t.Fatal(err)
+	}
+	d := &Deployment{AppID: "a", AppName: "A", ConnectionID: c.ID, Node: "pve1", VMID: 100, Hostname: "a", Spec: doc.Doc{}}
+	if err := s.CreateDeployment(ctx, d, Secrets{RootPassword: "ganz-geheim"}, "x", func(*sql.Tx) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CreateFirstUser(ctx, "admin", "ganz-geheim"); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{`SELECT token_secret FROM connections`, `SELECT secrets FROM deployments`, `SELECT password FROM users`} {
+		var raw string
+		if err := s.DB.QueryRow(q).Scan(&raw); err != nil || raw == "" || strings.Contains(raw, "ganz-geheim") {
+			t.Errorf("%s: %q %v", q, raw, err)
+		}
+	}
+	if got := (&Profile{}).Prefix(); got != 32 {
+		t.Error("ohne Netz:", got)
 	}
 }

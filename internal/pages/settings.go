@@ -76,8 +76,16 @@ func (p *settings) regenerateKey(c *live.Ctx, _ live.Args) error {
 }
 
 func (p *settings) deleteProfile(c *live.Ctx, args live.Args) error {
-	_, err := p.send(c, request{Method: http.MethodDelete, Path: numbered("/api/profiles/%s", args.Int(0)), Done: "Netzwerkprofil gelöscht."})
-	return err
+	res, err := p.do(c, http.MethodDelete, numbered("/api/profiles/%s", args.Int(0)), nil, nil)
+	if err != nil || forbidden(c, res) {
+		return err
+	}
+	if res.ok() || res.Status == http.StatusNotFound { // gone is gone, also when another tab was faster
+		c.Notice("success", "Netzwerkprofil gelöscht.")
+	} else {
+		c.Notice("error", res.reason())
+	}
+	return nil
 }
 
 // ---- a network profile -------------------------------------------------------------------------

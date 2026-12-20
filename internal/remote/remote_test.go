@@ -371,3 +371,13 @@ func TestQuoteAndMask(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+// The container ends a script itself; when it does not, the program does.
+func TestScriptThatNeverEnds(t *testing.T) {
+	before := grace
+	grace = 50 * time.Millisecond
+	defer func() { grace = before }()
+	if _, err := start(t, hang).connect().Run(t.Context(), Script{Text: "sleep 600", Timeout: time.Second}); err == nil || !strings.HasPrefix(err.Error(), "Zeitüberschreitung beim Ausführen des Skripts") {
+		t.Error(err)
+	}
+}

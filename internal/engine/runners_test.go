@@ -452,7 +452,7 @@ func TestInstallationHandsBackValues(t *testing.T) {
 			return
 		}
 		for _, l := range []string{"PK95PROXAPPS_SECRET:AIO_PASS= " + made + " ", "PROXAPPS_VAR:WEB_PORT=8080", "PK95PROXAPPS_VAR:LONG=" + strings.Repeat("ä", 600),
-			"PK95PROXAPPS_VAR:EMPTY=", "fertig mit " + made, "PK95PROXAPPS_SECRET:klein=x"} {
+			"PK95PROXAPPS_VAR:EMPTY=", "fertig mit " + made, "PK95PROXAPPS_SECRET:klein=x", "XPROXAPPS_VAR:FREMD=1", "echo PK95PROXAPPS_VAR:FREMD=2"} {
 			s.Line(l)
 		}
 	}})
@@ -463,7 +463,7 @@ func TestInstallationHandsBackValues(t *testing.T) {
 		t.Error("das Root-Passwort ging verloren", err)
 	}
 	same(t, secrets.Params, map[string]string{"ADMIN_PASS": pvetest.AppPassword, "AIO_PASS": made})
-	if p := d.Params(); p.Str("ADMIN_USER") != "admin" || p.Str("WEB_PORT") != "8080" || len([]rune(p.Str("LONG"))) != 500 || !p.Has("EMPTY") {
+	if p := d.Params(); p.Str("ADMIN_USER") != "admin" || p.Str("WEB_PORT") != "8080" || len([]rune(p.Str("LONG"))) != 500 || !p.Has("EMPTY") || p.Has("FREMD") {
 		t.Error(p)
 	}
 	if d.Result.Str("url") != "http://192.0.2.53:8080/" {
@@ -924,5 +924,82 @@ func TestLatestVersion(t *testing.T) {
 	v.versions(200, "<html>")
 	if _, err := v.latestVersion(ctx, &catalog.App{LatestURL: "https://versions.example.com/"}); message(err) != "die Antwort ist kein JSON" {
 		t.Error(err)
+	}
+}
+
+func TestCancelWaitsForTheTaskThatCreates(t *testing.T) {
+	v := setup(t)
+	d := v.ready(nil)
+	const status = "GET /nodes/pve1/tasks/UPID:pve1:create/status"
+	asked := 0
+	v.pve.Set(status, func(pvetest.Request) any {
+		if asked++; asked == 1 {
+			v.change(d, store.Fields{"cancel_requested": true})
+			return pvetest.M{"status": "running"}
+		}
+		return pvetest.M{"status": "stopped", "exitstatus": "OK"}
+	})
+	d = v.deploy(d)
+	v.wantState(d, store.Cancelled, "create", "Vom Benutzer abgebrochen.")
+	if asked < 2 || !d.Result.Bool("container_created") || len(v.pve.Calls("PUT /nodes/pve1/lxc/2053/config")) != 1 {
+		t.Error(asked, d.Result, v.pve.Calls("PUT "))
+	}
+}
+
+func TestAutomaticUpdates(t *testing.T) {
+	v := setup(t)
+	d, _ := v.managed()
+	v.versions(200, `{"version": "v0.107.82"}`)
+	berlin, err := time.LoadLocation("Europe/Berlin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	runs := func(day, hour, minute int) int {
+		t.Helper()
+		v.Store.SetClock(func() time.Time { return time.Date(2026, 7, day, hour, minute, 30, 0, berlin) })
+		if err := v.AutoUpdate(ctx); err != nil {
+			t.Fatal(err)
+		}
+		return len(v.queued("RunUpdate"))
+	}
+	set := func(on bool) {
+		v.set(func(s *store.Settings) { s.AutoUpdateEnabled, s.AutoUpdateTime = on, "03:00" }, "auto_update_enabled", "auto_update_time")
+	}
+	set(false)
+	if n := runs(1, 3, 0); n != 0 {
+		t.Error("ausgeschaltet:", n)
+	}
+	set(true)
+	if n := runs(1, 2, 59) + runs(1, 3, 1); n != 0 {
+		t.Error("andere Minute:", n)
+	}
+	if n := runs(1, 3, 0); n != 1 {
+		t.Error("in der Minute:", n)
+	}
+	runs1, err := v.Store.Runs(ctx, d.ID, 5)
+	if err != nil || len(runs1) != 1 || runs1[0].Trigger != "schedule" || runs1[0].Status != store.Queued {
+		t.Fatalf("%+v %v", runs1, err)
+	}
+	// nothing is under way any more, but today had its turn
+	if err := v.Store.SetRun(ctx, runs1[0].ID, store.Fields{"status": store.Success}); err != nil {
+		t.Fatal(err)
+	}
+	if n := runs(1, 3, 0); n != 1 {
+		t.Error("zweimal am selben Tag:", n)
+	}
+	if n := runs(2, 3, 0); n != 2 {
+		t.Error("am nächsten Tag:", n)
+	}
+}
+
+func TestVersionIsAskedWhereTheCatalogSays(t *testing.T) {
+	v := setup(t)
+	var asked []string
+	v.HTTP = &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		asked = append(asked, r.URL.Host)
+		return &http.Response{StatusCode: 200, Header: http.Header{}, Body: readCloser(`{"version":"v1"}`), Request: r}, nil
+	})}
+	if _, err := v.latestVersion(ctx, v.app); err != nil || !slices.Equal(asked, []string{"static.adtidy.org"}) {
+		t.Error(asked, err)
 	}
 }

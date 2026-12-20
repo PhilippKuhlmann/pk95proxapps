@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 )
 
 func builtIn(t *testing.T) *Catalog {
@@ -75,6 +76,15 @@ func TestAdGuard(t *testing.T) {
 	if !pass.Secret() || !pass.Generate || pass.MinLength != 8 || port.Default != 80 || *port.Min != 1 || *port.Max != 65535 || a.Param("NOPE") != nil {
 		t.Fatal(pass, port)
 	}
+	var keys []string
+	for _, p := range a.Params {
+		if keys = append(keys, p.Key); p.Secret() != (p.Key == "ADMIN_PASS") {
+			t.Error("geheim:", p.Key)
+		}
+	}
+	if !slices.Equal(keys, []string{"ADMIN_USER", "ADMIN_PASS", "WEB_PORT"}) || !strings.Contains(a.UpdateScript, "AdGuardHome.previous") || a.LatestKey != "version" {
+		t.Error(keys, a.LatestKey)
+	}
 	if user := a.Param("ADMIN_USER"); user.Matches("bad user") || !user.Matches("admin") {
 		t.Error("Muster von ADMIN_USER")
 	}
@@ -140,5 +150,45 @@ func TestBrokenAppsAreReported(t *testing.T) {
 	}
 	if len(found) != 6 {
 		t.Error(found)
+	}
+}
+
+func TestNextcloud(t *testing.T) {
+	a := builtIn(t).Get("nextcloud-aio")
+	if a.Resources != (Resources{4, 6144, 2048, 64}) || !a.Nesting || a.Param("AIO_MODE").Type != "select" || a.Access.Str("password_param") != "AIO_PASSPHRASE" ||
+		a.Proxy.Str("subdomain") != "cloud" || a.LatestKey != "tag_name" {
+		t.Errorf("%+v", a)
+	}
+	if !strings.Contains(a.InstallScript, "PK95PROXAPPS_SECRET:AIO_PASSPHRASE=") || !strings.Contains(a.UpdateScript, "AUTOMATIC_UPDATES=1") {
+		t.Error("Skripte")
+	}
+}
+
+func TestVaultwarden(t *testing.T) {
+	a := builtIn(t).Get("vaultwarden")
+	if token := a.Param("ADMIN_TOKEN"); !token.Secret() || !token.Generate || a.Param("TLS_MODE").Type != "select" {
+		t.Errorf("%+v", a.Params)
+	}
+	if a.Access.Str("password_param") != "ADMIN_TOKEN" || a.Access.Str("url") != "{ACCESS_URL}" || a.Healthcheck.Str("url") != "{HEALTH_URL}" {
+		t.Error(a.Access, a.Healthcheck)
+	}
+	if !strings.Contains(a.InstallScript, "argon2") || !strings.Contains(a.InstallScript, "PK95PROXAPPS_VAR:ACCESS_URL=") || !strings.Contains(a.UpdateScript, "docker pull") {
+		t.Error("Skripte")
+	}
+}
+
+func TestChangedAppsAreReadAgain(t *testing.T) {
+	files := fstest.MapFS{"app/app.yaml": {Data: []byte("name: Alt\n")}, "app/install.sh": {Data: []byte("echo ok\n")}}
+	for changing, want := range map[bool]string{true: "Neu", false: "Alt"} {
+		files["app/app.yaml"] = &fstest.MapFile{Data: []byte("name: Alt\n")}
+		c := New(files, changing)
+		if c.Get("app").Name != "Alt" {
+			t.Fatal(c.Problems())
+		}
+		files["app/app.yaml"] = &fstest.MapFile{Data: []byte("name: Neu\n")}
+		c.read = c.read.Add(-time.Hour)
+		if got := c.Get("app").Name; got != want {
+			t.Errorf("%v: %s", changing, got)
+		}
 	}
 }

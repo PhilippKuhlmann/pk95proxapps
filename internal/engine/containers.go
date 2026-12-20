@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"pk95proxapps/internal/config"
 	"pk95proxapps/internal/doc"
 	"pk95proxapps/internal/jobs"
 	"pk95proxapps/internal/proxmox"
@@ -513,7 +514,7 @@ func (e *Engine) remove(ctx context.Context, d *store.Deployment) error {
 
 // handlers connects the jobs of 1.x with what runs them.
 func (e *Engine) handlers() {
-	e.Jobs.Handle("RunDeployment", jobs.Handler{Params: []string{"deploymentId"}, Timeout: 2 * time.Hour, Run: e.deployJob, Failed: e.deployGivenUp})
+	e.Jobs.Handle("RunDeployment", jobs.Handler{Params: []string{"deploymentId"}, Timeout: config.DeployTimeout, Run: e.deployJob, Failed: e.deployGivenUp})
 	e.Jobs.Handle("RunUpdate", jobs.Handler{Params: []string{"updateRunId"}, Timeout: time.Hour, Run: e.updateJob, Failed: e.updateGivenUp})
 	e.Jobs.Handle("RollbackUpdate", jobs.Handler{Params: []string{"updateRunId"}, Timeout: 15 * time.Minute, Run: e.rollbackJob,
 		Failed: e.rollbackGivenUp})

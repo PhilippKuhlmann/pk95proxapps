@@ -182,6 +182,10 @@ docker compose pull && docker compose up -d
 Vorher in `compose.yaml` den Image-Tag auf die neue Version setzen. Migrationen laufen beim Start
 automatisch.
 
+**Von 1.x auf 2.0:** Version 2.0 übernimmt alle Daten und ergänzt die Datenbank nur. Vor der ersten Änderung
+legt sie eine Kopie als `database-vor-2.0.sqlite` daneben ab. Zurück geht es mit dem Image-Tag `1.7.0`: 1.7 liest
+auch, was mit 2.0 dazugekommen ist. Die Befehle `php artisan …` gibt es in 2.0 nicht mehr.
+
 **Sicherung:** das ganze Volume sichern, am besten bei gestopptem Container. Compose stellt dem
 Volume-Namen den Projektnamen voran (`docker volume ls` zeigt ihn), z. B.:
 
@@ -207,8 +211,7 @@ Anmeldung mit Benutzer `demo` und Passwort `pk95-demo-2026` (die Anmeldeseite ze
   (Muster GmbH, LAN 192.168.10.0/24).
 - Die Demo ist schreibgeschützt: Ansehen, Suchen, Filtern und Formulare ausfüllen geht, aber
   Speichern, Löschen, Ausrollen, Updates und Container-Aktionen meldet sie mit „In der Demo nicht
-  möglich.“ Das gilt automatisch für jede Aktion, die nicht ausdrücklich als harmlos markiert ist
-  (`App\Demo\DemoAllowed`).
+  möglich.“ Das gilt automatisch für jede Aktion, die nicht ausdrücklich als harmlos markiert ist.
 - Nichts verlässt den Container: keine Anfrage an Proxmox, kein SSH, kein Ping ins Netz.
 - Jeder Start beginnt frisch: Datenbank und Schlüssel liegen in einem temporären Verzeichnis, nie im
   Volume. Unter PK95 Core hat die Variable keine Wirkung.
@@ -243,6 +246,8 @@ go test -race ./...
 
 - Ohne Proxmox entwickeln: `go run ./internal/pvetest/devserver` startet mit Beispieldaten und einem
   nachgebauten Cluster auf 127.0.0.1:8095.
+- `sh tools/upgrade/ci.sh <Image von 1.x> <Image von 2.0>` prüft Umstieg und Rückweg mit beiden Programmen und
+  erfundenen Daten (braucht Docker unter Linux); in der CI läuft das bei jedem Pull Request.
 - Nach Änderungen an `*.templ` die Go-Dateien neu erzeugen und mit einchecken:
   `go run github.com/a-h/templ/cmd/templ@v0.3.1118 generate`.
 - Image aus dem Quellcode bauen: `docker compose up -d --build` mit der `docker-compose.yml` im Repo.

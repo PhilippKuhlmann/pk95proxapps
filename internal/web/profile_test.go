@@ -191,7 +191,8 @@ func TestConfirmingThePasswordIsLimited(t *testing.T) {
 
 func TestSigningInWithAPasskey(t *testing.T) {
 	b, d := passkeyBrowser(t), newDevice(t)
-	if b.leave(); !strings.Contains(visible(second(b.get("/login"))), "Angemeldet bleiben") || strings.Contains(second(b.get("/login")), "data-passkey-login") {
+	if b.leave(); !strings.Contains(visible(second(b.get("/login"))), "Angemeldet bleiben") || strings.Contains(second(b.get("/login")), "data-passkey-login") ||
+		strings.Contains(second(b.get("/login")), "username webauthn") {
 		t.Error("Anmeldeseite ohne Passkeys")
 	}
 	b.login("admin", password)
@@ -386,5 +387,14 @@ func TestChangingThePassword(t *testing.T) {
 	}
 	if b.login("admin", "noch-laenger-2"); !b.signedIn() {
 		t.Error("das neue Passwort gilt nicht")
+	}
+}
+
+func TestPasskeysNeedHTTPS(t *testing.T) {
+	b := start(t, map[string]string{"APP_URL": "http://192.0.2.10:8080"})
+	b.user("admin", password)
+	b.login("admin", password)
+	if _, body := b.get("/profile"); !strings.Contains(body, "data-passkey-hint") {
+		t.Error("kein Hinweis, warum es nicht geht")
 	}
 }

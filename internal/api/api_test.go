@@ -372,6 +372,7 @@ func TestSteps(t *testing.T) {
 		}
 	}
 	v.is("erster", list(out, "deploy")[0].Str("key"), "validate")
+	v.is("Name", list(out, "remove")[2].Str("label"), "Container löschen")
 }
 
 func TestApps(t *testing.T) {

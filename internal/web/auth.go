@@ -100,7 +100,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	s.logins.clear(keys...)
 
 	to := s.intended(r)
-	if err := s.signIn(w, r, u, r.PostFormValue("remember") != ""); err != nil {
+	if err := s.signIn(w, r, u, ticked(r.PostFormValue("remember"))); err != nil {
 		s.broken(w, r, "Anmeldung nicht möglich", err)
 		return
 	}
@@ -208,6 +208,15 @@ func EnsureSetupCode(ctx context.Context, cfg *config.Config, st *store.Store) (
 		return "", err
 	}
 	return b.String(), os.Chmod(file, 0o600) // an empty one may have been there
+}
+
+// ticked reads a check box of a form.
+func ticked(v string) bool {
+	switch strings.ToLower(v) {
+	case "1", "true", "on", "yes":
+		return true
+	}
+	return false
 }
 
 var spaces = regexp.MustCompile(`\s+`)
