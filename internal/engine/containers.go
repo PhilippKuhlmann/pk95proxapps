@@ -294,7 +294,7 @@ func (e *Engine) Action(ctx context.Context, id int64, action string) (bool, err
 		}
 		return false, err
 	}
-	c, err := e.clientFor(ctx, d, clientTimeout, "Verbindung nicht gefunden.")
+	c, err := e.clientFor(ctx, d, 30*time.Second, "Verbindung nicht gefunden.")
 	if err != nil {
 		return false, upstream(err)
 	}

@@ -342,7 +342,7 @@ func (e *Engine) SaveSettings(ctx context.Context, g *General, u *Updating) (sto
 			wrong["vmid_pattern"] = wrongPattern
 		}
 		v.Timezone = cmp.Or(strings.TrimSpace(g.Timezone), "Europe/Berlin")
-		if _, err := time.LoadLocation(v.Timezone); err != nil || v.Timezone == "Local" {
+		if _, ok := store.Zone(v.Timezone); !ok {
 			wrong["timezone"] = "Unbekannte Zeitzone."
 		}
 		if !netplan.ValidSSHKeys(g.AuthorizedKeys, false) {

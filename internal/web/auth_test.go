@@ -144,10 +144,18 @@ func TestOnlyOneOfTwoSetupsWins(t *testing.T) {
 func TestGuestsSignInFirst(t *testing.T) {
 	b := start(t, nil)
 	b.user("admin", password)
-	for _, path := range []string{"/", "/apps", "/apps/adguard-home", "/apps/adguard-home/icon", "/connections", "/deployments", "/updates", "/settings", "/profile", "/gibt-es-nicht"} {
+	for _, path := range []string{"/", "/apps", "/apps/adguard-home", "/apps/adguard-home/icon", "/connections", "/deployments", "/updates", "/settings", "/profile"} {
 		res, _ := b.get(path)
 		b.leads(res, "/login")
 	}
+	// what a browser asks for by itself is no page to come back to
+	b.clean()
+	b.get("/deployments")
+	if res, body := b.get("/apple-touch-icon.png"); res.StatusCode != http.StatusNotFound || strings.Contains(body, "/logout") {
+		t.Errorf("unbekannte Adresse: %d", res.StatusCode)
+	}
+	b.leads(b.login("admin", password), "/deployments")
+	b.clean()
 	for _, path := range []string{"/api/summary", "/api/settings"} {
 		if res, body := b.get(path); res.StatusCode != http.StatusUnauthorized || !strings.Contains(body, `"error"`) {
 			t.Errorf("%s: %d %s", path, res.StatusCode, body)
@@ -356,7 +364,7 @@ func TestPasswordChange(t *testing.T) {
 func TestFilesAreServedButFoldersAreNot(t *testing.T) {
 	b := start(t, nil)
 	b.user("admin", password)
-	for path, want := range map[string]int{"/img/logo.svg": 200, "/img/": 404, "/build/manifest.json": 200, "/build/assets/a.css": 200, "/up": 200, "/img/fehlt.svg": 404, "/index.php": 302} {
+	for path, want := range map[string]int{"/img/logo.svg": 200, "/img/": 404, "/build/manifest.json": 200, "/build/assets/a.css": 200, "/up": 200, "/img/fehlt.svg": 404, "/index.php": 404} {
 		if res, _ := b.get(path); res.StatusCode != want {
 			t.Errorf("%s: %d statt %d", path, res.StatusCode, want)
 		}

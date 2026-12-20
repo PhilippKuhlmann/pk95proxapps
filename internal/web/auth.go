@@ -204,7 +204,10 @@ func EnsureSetupCode(ctx context.Context, cfg *config.Config, st *store.Store) (
 	if err := os.MkdirAll(filepath.Dir(file), 0o750); err != nil {
 		return "", err
 	}
-	return b.String(), os.WriteFile(file, []byte(b.String()+"\n"), 0o600)
+	if err := os.WriteFile(file, []byte(b.String()+"\n"), 0o600); err != nil {
+		return "", err
+	}
+	return b.String(), os.Chmod(file, 0o600) // an empty one may have been there
 }
 
 var spaces = regexp.MustCompile(`\s+`)

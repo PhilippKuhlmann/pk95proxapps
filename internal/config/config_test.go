@@ -37,8 +37,14 @@ func TestCoreMode(t *testing.T) {
 	if c = load(t, map[string]string{"PK95_CORE_MODE": "1", "PK95_CORE_TOKEN": "short"}); c.CoreToken != "" {
 		t.Fatal("a short token counts")
 	}
-	if c = load(t, map[string]string{"PK95_CORE_MODE": "true", "PK95_CORE_TOKEN": token, "PK95_DEMO": "yes"}); c.Core || c.CoreToken != "" || !c.Demo {
+	if c = load(t, map[string]string{"PK95_CORE_MODE": "true", "PK95_CORE_TOKEN": token, "PK95_DEMO": "yes"}); !c.Core || c.CoreToken != token || c.Demo {
 		t.Fatalf("%+v", c)
+	}
+	if c = load(t, map[string]string{"PK95_CORE_MODE": "0", "PK95_CORE_TOKEN": token, "PK95_DEMO": "yes"}); c.Core || c.CoreToken != "" || !c.Demo {
+		t.Fatalf("%+v", c)
+	}
+	if c = load(t, map[string]string{"PK95_DEMO": "0"}); c.Demo {
+		t.Fatal("PK95_DEMO=0")
 	}
 }
 
@@ -71,5 +77,50 @@ func TestClientBehindProxies(t *testing.T) {
 	}
 	if got := c.TrustedProxies.Client(other, []string{"203.0.113.7"}); got != other {
 		t.Error(got)
+	}
+}
+
+// 1.x ran with any value, so an update must not end with a program that does not start.
+func TestOddValuesDoNotStopTheStart(t *testing.T) {
+	proxy, client := netip.MustParseAddr("192.0.2.1"), "203.0.113.7"
+	for env, want := range map[[2]string]struct {
+		host     string
+		warnings int
+	}{
+		{"APP_URL", "192.0.2.10:8080"}:              {"192.0.2.10:8080", 1},
+		{"APP_URL", "proxapps.example.com"}:         {"proxapps.example.com", 1},
+		{"APP_URL", "https://"}:                     {"localhost", 1},
+		{"SESSION_LIFETIME", "12h"}:                 {"localhost", 1},
+		{"SESSION_LIFETIME", "0"}:                   {"localhost", 1},
+		{"PK95PROXAPPS_POLL_INTERVAL", "ja"}:        {"localhost", 1},
+		{"TRUSTED_PROXIES", "traefik,192.0.2.0/33"}: {"localhost", 2},
+	} {
+		c := load(t, map[string]string{env[0]: env[1]})
+		if c.AppURL.Host != want.host || len(c.Warnings) != want.warnings || c.SessionLifetime != 12*time.Hour || c.PollInterval != 1500*time.Millisecond {
+			t.Errorf("%v: %s %v", env, c.AppURL.Host, c.Warnings)
+		}
+		if got := c.TrustedProxies.Client(proxy, []string{client}); got != proxy {
+			t.Errorf("%v: traut %s", env, got)
+		}
+	}
+	for v, trusted := range map[string]bool{"traefik, 192.0.2.1": true, "REMOTE_ADDR": true, "*": true, "private_ranges": false, "": false} {
+		c := load(t, map[string]string{"TRUSTED_PROXIES": v})
+		if got := c.TrustedProxies.Client(proxy, []string{client}); (got.String() == client) != trusted {
+			t.Errorf("%q: %s", v, got)
+		}
+	}
+	c := load(t, map[string]string{"TRUSTED_PROXIES": "private_ranges"})
+	if !c.TrustedProxies.Trust(netip.MustParseAddr("172.17.0.1")) || len(c.Warnings) != 0 {
+		t.Error("private_ranges:", c.Warnings)
+	}
+}
+
+func TestAddressesAsProxiesWriteThem(t *testing.T) {
+	c := load(t, map[string]string{"TRUSTED_PROXIES": "192.0.2.0/24"})
+	for header, want := range map[string]string{"203.0.113.7:51234": "203.0.113.7", "[2001:db8::5]:443": "2001:db8::5", "2001:db8::5": "2001:db8::5",
+		"203.0.113.7, unknown": "203.0.113.7", "": "192.0.2.1", "198.51.100.1, 203.0.113.7": "203.0.113.7"} {
+		if got := c.TrustedProxies.Client(netip.MustParseAddr("192.0.2.1"), []string{header}); got.String() != want {
+			t.Errorf("%q: %s", header, got)
+		}
 	}
 }

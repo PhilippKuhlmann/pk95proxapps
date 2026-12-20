@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -80,6 +81,7 @@ func New(o Options) (*Client, error) {
 	if transport == nil {
 		t := http.DefaultTransport.(*http.Transport).Clone()
 		t.TLSClientConfig = config
+		t.DialContext = (&net.Dialer{Timeout: min(10*time.Second, timeout), KeepAlive: 30 * time.Second}).DialContext
 		t.TLSHandshakeTimeout = min(10*time.Second, timeout)
 		t.IdleConnTimeout = 15 * time.Second // clients are made anew for every request of a user
 		t.MaxIdleConnsPerHost = 8

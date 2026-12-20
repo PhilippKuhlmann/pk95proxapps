@@ -61,6 +61,7 @@ type browser struct {
 	store  *store.Store
 	pve    *pvetest.Cluster
 	base   string
+	prefix string // of the live pages
 	http   *http.Client
 	log    *buffer
 
@@ -110,6 +111,9 @@ func start(t *testing.T, env map[string]string) *browser {
 	}
 	if b.server, err = New(e, public); err != nil {
 		t.Fatal(err)
+	}
+	if b.server.live != nil { // none under PK95 Core
+		b.prefix = b.server.live.Prefix
 	}
 	ts := httptest.NewServer(b.server.Handler())
 	t.Cleanup(func() {
@@ -285,7 +289,7 @@ func (p *screen) send(updates step, calls ...step) *screen {
 	if err != nil {
 		p.b.t.Fatal(err)
 	}
-	r, err := http.NewRequest("POST", p.b.base+p.b.server.live.Prefix+"/update", bytes.NewReader(body))
+	r, err := http.NewRequest("POST", p.b.base+p.b.prefix+"/update", bytes.NewReader(body))
 	if err == nil {
 		r.Header.Set("X-Livewire", "1")
 		r.Header.Set("Content-Type", "application/json")

@@ -4,6 +4,8 @@ package web
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -59,6 +61,9 @@ func New(e *engine.Engine, public fs.FS) (*Server, error) {
 	s.passkeys = passkeys.New(s.store, s.cfg.AppURL, s.cfg.AppKey, s.now)
 	s.live = live.New(s.store.Crypt.Derive("live"))
 	s.live.CheckToken = validToken
+	// the address 1.x uses: a page that stayed open over the change of versions is told to load again
+	address := sha256.Sum256([]byte(s.cfg.AppKey + "livewire-endpoint"))
+	s.live.Prefix = "/livewire-" + hex.EncodeToString(address[:4])
 	env.LivePrefix, env.Version, env.Demo = s.live.Prefix, s.cfg.VersionLabel(), s.cfg.Demo
 	env.LiveScript = s.live.Prefix + "/livewire.min.js?id=" + live.ScriptVersion
 	pages.Register(&pages.Host{Live: s.live, Env: env, API: s.api.Handler(), Now: s.now, Later: func(r *http.Request, text string) { s.put(r, "success", text) }})
@@ -128,7 +133,8 @@ func (s *Server) Handler() http.Handler {
 	member("GET /settings/profiles/new", s.component("profile-form", "settings", titled("Neues Netzwerkprofil")))
 	member("GET /settings/profiles/{id}/edit", s.component("profile-form", "settings", numbered("Netzwerkprofil bearbeiten", "profileId")))
 
-	page("/", s.signedIn(func(w http.ResponseWriter, r *http.Request) { s.fail(w, r, http.StatusNotFound, "") }))
+	// also for guests: what a browser asks for by itself must not become the page after signing in
+	page("/", func(w http.ResponseWriter, r *http.Request) { s.fail(w, r, http.StatusNotFound, "") })
 	return s.recovered(headers(mux))
 }
 

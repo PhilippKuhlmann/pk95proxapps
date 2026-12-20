@@ -27,7 +27,7 @@ func read(t *testing.T, name string) []byte {
 func openPHP(t *testing.T) *Store {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "proxapps.sqlite")
-	if err := os.WriteFile(path, read(t, "proxapps-1.7.sqlite"), 0o600); err != nil {
+	if err := os.WriteFile(path, read(t, "proxapps-1.7.sqlite"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	crypt, err := laravel.NewCrypt(strings.TrimSpace(string(read(t, "proxapps-1.7.key"))))
@@ -54,6 +54,91 @@ func openNew(t *testing.T) *Store {
 	}
 	t.Cleanup(func() { s.Close() })
 	return s
+}
+
+func dbPath(t *testing.T, s *Store) (path string) {
+	t.Helper()
+	if err := s.DB.QueryRow(`SELECT file FROM pragma_database_list WHERE name = 'main'`).Scan(&path); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestKeepsACopyOfTheOldDatabase(t *testing.T) {
+	s, ctx := openPHP(t), context.Background()
+	path := dbPath(t, s)
+	copied := filepath.Join(filepath.Dir(path), CopyOf1x)
+	look := func() (users, own int) {
+		t.Helper()
+		db, err := sql.Open("sqlite", "file:"+copied+"?mode=ro")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer db.Close()
+		if err := db.QueryRow(`SELECT (SELECT count(*) FROM users), (SELECT count(*) FROM sqlite_master WHERE name = 'web_sessions')`).Scan(&users, &own); err != nil {
+			t.Fatal(err)
+		}
+		return users, own
+	}
+	for _, file := range []string{copied, path, path + "-wal", path + "-shm"} {
+		if info, err := os.Stat(file); err != nil || info.Mode().Perm()&0o007 != 0 {
+			t.Errorf("%s ist für andere lesbar: %v %v", file, info, err)
+		}
+	}
+	if users, own := look(); users != 1 || own != 0 {
+		t.Errorf("die Kopie hat %d Konten und %d Tabellen von 2.x", users, own)
+	}
+
+	// the next start leaves it alone
+	if _, err := s.DB.ExecContext(ctx, `UPDATE settings SET value = '"anders"' WHERE key = 'timezone'`); err != nil {
+		t.Fatal(err)
+	}
+	was, err := os.ReadFile(copied)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+	again, err := Open(path, s.Crypt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again.Close()
+	if is, err := os.ReadFile(copied); err != nil || string(is) != string(was) {
+		t.Error("ein weiterer Start hat die Kopie überschrieben", err)
+	}
+
+	// a new installation has nothing to keep
+	if _, err := os.Stat(filepath.Join(filepath.Dir(dbPath(t, openNew(t))), CopyOf1x)); !errors.Is(err, os.ErrNotExist) {
+		t.Error("Kopie ohne alte Datenbank:", err)
+	}
+}
+
+// Without a copy nothing is changed: the old version goes on with its data.
+func TestWithoutACopyItDoesNotStart(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "proxapps.sqlite")
+	if err := os.WriteFile(path, read(t, "proxapps-1.7.sqlite"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, CopyOf1x+".teil", "belegt"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	crypt, err := laravel.NewCrypt(laravel.NewAppKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open(path, crypt); err == nil || !strings.Contains(err.Error(), "Sicherheitskopie") {
+		t.Fatal(err)
+	}
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var own int
+	if err := db.QueryRow(`SELECT count(*) FROM sqlite_master WHERE name = 'web_sessions'`).Scan(&own); err != nil || own != 0 {
+		t.Error("trotzdem verändert", own, err)
+	}
 }
 
 func TestReadsTheDataOf17(t *testing.T) {
@@ -173,6 +258,25 @@ func TestSettingsKeepTheirTypes(t *testing.T) {
 	}
 	if got, err := s.Settings(ctx); err != nil || got != v {
 		t.Fatal(got, err)
+	}
+}
+
+// Every name 1.x could store still means the same time.
+func TestTimeZonesOf1x(t *testing.T) {
+	at := time.Date(2026, 7, 1, 12, 0, 0, 0, time.UTC)
+	for name, want := range map[string]int{"Europe/Berlin": 7200, "europe/berlin": 7200, "America/New_York": -14400, "america/new_york": -14400, "UTC": 0, "utc": 0,
+		"CEST": 7200, "cest": 7200, "+02:00": 7200, "+2": 7200, "-0330": -12600, "GMT+1": 3600} {
+		if _, got := at.In(Settings{Timezone: name}.Location()).Zone(); got != want {
+			t.Errorf("%s: %d", name, got)
+		}
+		if _, ok := Zone(name); !ok {
+			t.Errorf("%s gilt nicht", name)
+		}
+	}
+	for _, name := range []string{"", "Local", "Mars/Olympus", "+99:00", "../etc/passwd"} {
+		if _, ok := Zone(name); ok {
+			t.Errorf("%q gilt", name)
+		}
 	}
 }
 

@@ -11,10 +11,14 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	_ "modernc.org/sqlite"
 
@@ -83,6 +87,14 @@ func Open(path string, crypt *laravel.Crypt) (*Store, error) {
 		return nil, err
 	}
 	s := &Store{DB: db, Crypt: crypt, now: time.Now}
+	if err := s.keepCopy(context.Background(), filepath.Join(filepath.Dir(path), CopyOf1x)); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("Sicherheitskopie der Datenbank vor dem Umstieg: %w", err)
+	}
+	if err := hide(path); err != nil {
+		db.Close()
+		return nil, err
+	}
 	if err := s.migrate(context.Background()); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("Datenbank vorbereiten: %w", err)
@@ -97,6 +109,58 @@ func (s *Store) Now() time.Time { return s.now() }
 
 // SetClock replaces the clock in tests.
 func (s *Store) SetClock(now func() time.Time) { s.now = now }
+
+// CopyOf1x is the database as 1.x left it, next to the one in use.
+const CopyOf1x = "database-vor-2.0.sqlite"
+
+// keepCopy saves the database of 1.x once, before 2.x changes anything in it. Without the copy the program
+// does not start, and an update by PK95 Core returns to 1.x by itself. Going back does not need it: it is
+// for the worst case.
+func (s *Store) keepCopy(ctx context.Context, target string) error {
+	var old, taken int
+	if err := s.DB.QueryRowContext(ctx, `SELECT coalesce(sum(name = 'migrations'), 0), coalesce(sum(name = 'web_sessions'), 0)
+		FROM sqlite_master WHERE type = 'table'`).Scan(&old, &taken); err != nil || old == 0 || taken > 0 {
+		return err
+	}
+	if _, err := os.Stat(target); !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	half := target + ".teil"
+	if err := os.Remove(half); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	// password hashes: never readable by others, not even while it is written
+	f, err := os.OpenFile(half, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o640)
+	if err != nil {
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	if _, err := s.DB.ExecContext(ctx, `VACUUM INTO ?`, half); err != nil {
+		return err
+	}
+	return os.Rename(half, target)
+}
+
+// hide takes the database of 1.x, which everybody could read, away from others.
+func hide(path string) error {
+	for _, p := range []string{path, path + "-wal", path + "-shm"} {
+		info, err := os.Stat(p)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if mode := info.Mode().Perm(); mode&0o007 != 0 {
+			if err := os.Chmod(p, mode&^0o007); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
 
 func (s *Store) migrate(ctx context.Context) error {
 	return s.Tx(ctx, func(tx *sql.Tx) error {
@@ -246,16 +310,57 @@ func Defaults() Settings {
 
 // Location is the timezone everything is shown in.
 func (v Settings) Location() *time.Location {
-	if v.Timezone != "" && v.Timezone != "Local" {
-		if l, err := time.LoadLocation(v.Timezone); err == nil {
-			return l
-		}
+	if l, ok := Zone(v.Timezone); ok {
+		return l
 	}
 	l, err := time.LoadLocation("Europe/Berlin")
 	if err != nil {
 		return time.UTC
 	}
 	return l
+}
+
+var (
+	offset = regexp.MustCompile(`^(?:GMT)?([+-])(\d{1,2})(?::?([0-5]\d))?$`)
+	// summer times, which are no names of zones, as hours from UTC
+	summer = map[string]int{"WEST": 1, "BST": 1, "CEST": 2, "EEST": 3, "MSK": 3, "EDT": -4, "CDT": -5, "MDT": -6, "PDT": -7, "CST": -6, "PST": -8}
+)
+
+// Zone finds a time zone by any of the names 1.x took: "Europe/Berlin", "europe/berlin", "CEST", "+02:00".
+func Zone(name string) (*time.Location, bool) {
+	if name == "" || strings.EqualFold(name, "local") {
+		return nil, false
+	}
+	if l, err := time.LoadLocation(name); err == nil {
+		return l, true
+	}
+	upper := strings.ToUpper(name)
+	if hours, ok := summer[upper]; ok {
+		return time.FixedZone(upper, hours*3600), true
+	}
+	if m := offset.FindStringSubmatch(upper); m != nil {
+		hours, _ := strconv.Atoi(m[2])
+		minutes, _ := strconv.Atoi(m[3])
+		seconds := hours*3600 + minutes*60
+		if hours > 14 {
+			return nil, false
+		}
+		if m[1] == "-" {
+			seconds = -seconds
+		}
+		return time.FixedZone(fmt.Sprintf("%s%02d:%02d", m[1], hours, minutes), seconds), true
+	}
+	if l, err := time.LoadLocation(upper); err == nil { // "utc"
+		return l, true
+	}
+	proper := []rune(strings.ToLower(name)) // "europe/berlin"
+	for i := range proper {
+		if i == 0 || strings.ContainsRune("/_-", proper[i-1]) {
+			proper[i] = unicode.ToUpper(proper[i])
+		}
+	}
+	l, err := time.LoadLocation(string(proper))
+	return l, err == nil
 }
 
 func (v *Settings) fields() map[string]any {

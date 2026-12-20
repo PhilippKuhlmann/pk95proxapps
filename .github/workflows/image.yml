@@ -113,3 +113,11 @@ jobs:
           .github/scripts/image-smoke.sh ghcr.io/philippkuhlmann/pk95-proxapps:smoke \
             "${{ steps.version.outputs.version }}" \
             ${previous:+ghcr.io/philippkuhlmann/pk95-proxapps:${previous#v}}
+      # With data in every table and work under way: the last 1.x, this image, 1.x again and this image again.
+      - uses: actions/setup-go@v5
+        if: github.event_name == 'pull_request'
+        with:
+          go-version-file: go.mod
+      - name: Upgrade from 1.x and way back
+        if: github.event_name == 'pull_request'
+        run: sh tools/upgrade/ci.sh ghcr.io/philippkuhlmann/pk95-proxapps:1.7.0 ghcr.io/philippkuhlmann/pk95-proxapps:smoke

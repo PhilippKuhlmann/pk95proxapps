@@ -152,7 +152,13 @@ func (s *Server) secure(r *http.Request) bool {
 		return true
 	}
 	remote, err := netip.ParseAddrPort(r.RemoteAddr)
-	return err == nil && s.cfg.TrustedProxies.Trust(remote.Addr()) && strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
+	return err == nil && s.cfg.TrustedProxies.Trust(remote.Addr()) && forwardedProto(r) == "https"
+}
+
+// forwardedProto is what the browser used: the first of several proxies saw it.
+func forwardedProto(r *http.Request) string {
+	first, _, _ := strings.Cut(r.Header.Get("X-Forwarded-Proto"), ",")
+	return strings.ToLower(strings.TrimSpace(first))
 }
 
 func (s *Server) setSessionCookie(w http.ResponseWriter, r *http.Request, value string) {

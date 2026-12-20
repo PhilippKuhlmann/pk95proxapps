@@ -66,6 +66,9 @@ func run() error {
 		defer os.RemoveAll(dir)
 		cfg.MoveTo(dir)
 	}
+	for _, w := range cfg.Warnings {
+		log.Warn(w)
+	}
 	crypt, err := laravel.NewCrypt(cfg.AppKey)
 	if err != nil {
 		return err

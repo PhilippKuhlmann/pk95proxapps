@@ -238,7 +238,7 @@ func (p *single) cancel(c *live.Ctx, _ live.Args) error {
 // What a press does, in words: once it is done and while Proxmox still works on it.
 var actionsRunning = map[string]string{"start": "wird gestartet", "shutdown": "wird heruntergefahren", "stop": "wird gestoppt", "reboot": "wird neu gestartet"}
 
-var actionsDone = map[string]string{"start": "gestartet", "shutdown": "wird heruntergefahren", "stop": "gestoppt", "reboot": "neu gestartet"}
+var actionsDone = map[string]string{"start": "gestartet", "shutdown": "heruntergefahren", "stop": "gestoppt", "reboot": "neu gestartet"}
 
 func (p *single) action(c *live.Ctx, args live.Args) error {
 	name := args.String(0)

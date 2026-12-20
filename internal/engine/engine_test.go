@@ -466,7 +466,7 @@ func TestTwoAtOnceGetOneNumber(t *testing.T) {
 	for _, err := range errs {
 		if err == nil {
 			worked++
-		} else if fieldErrors(t, err)["vmid"] == "" {
+		} else if wrong := fieldErrors(t, err); wrong["vmid"] == "" && wrong["ip"] == "" { // whichever was looked at later
 			t.Error(err)
 		}
 	}

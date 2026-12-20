@@ -42,6 +42,8 @@ type Config struct {
 	PollInterval  time.Duration // between two looks at a task of Proxmox
 	RetryInterval time.Duration // between two tries of SSH, DHCP and health checks
 	DeployBudget  time.Duration // for one whole deployment
+
+	Warnings []string // settings that do not count, for the log
 }
 
 // DeployTimeout ends a deployment that does not stop by itself; the budget ends it earlier.
@@ -73,7 +75,7 @@ func Load(get func(string) string) (*Config, error) {
 		Listen:  own("LISTEN", ":8080"),
 		Storage: own("STORAGE", "/app/storage"),
 
-		Core:          strings.TrimSpace(get("PK95_CORE_MODE")) == "1",
+		Core:          flag(get("PK95_CORE_MODE")),
 		CoreURL:       strings.TrimRight(or("PK95_CORE_URL", ""), "/"),
 		SecureCookies: flag(get("SESSION_SECURE_COOKIE")),
 
@@ -97,7 +99,8 @@ func Load(get func(string) string) (*Config, error) {
 	} {
 		seconds, err := strconv.ParseFloat(own(t.key, t.def), 64)
 		if err != nil || !(seconds >= 0 && seconds <= 1e6) {
-			return nil, fmt.Errorf("PK95PROXAPPS_%s: keine Sekundenzahl", t.key)
+			c.warn("PK95PROXAPPS_%s ist keine Sekundenzahl, es gilt %s", t.key, t.def)
+			seconds, _ = strconv.ParseFloat(t.def, 64)
 		}
 		*t.dst = time.Duration(seconds * float64(time.Second))
 	}
@@ -107,20 +110,34 @@ func Load(get func(string) string) (*Config, error) {
 
 	minutes, err := strconv.Atoi(or("SESSION_LIFETIME", "720"))
 	if err != nil || minutes < 1 {
-		return nil, fmt.Errorf("SESSION_LIFETIME: keine Minutenzahl")
+		c.warn("SESSION_LIFETIME ist keine Minutenzahl, es gilt 720")
+		minutes = 720
 	}
 	c.SessionLifetime = time.Duration(minutes) * time.Minute
 
-	if c.TrustedProxies, err = parseProxies(get("TRUSTED_PROXIES")); err != nil {
-		return nil, err
-	}
-	if c.AppURL, err = url.Parse(or("APP_URL", "http://localhost")); err != nil || c.AppURL.Host == "" {
-		return nil, fmt.Errorf("APP_URL: keine vollständige Adresse")
-	}
+	c.TrustedProxies = c.parseProxies(get("TRUSTED_PROXIES"))
+	c.AppURL = c.parseURL(or("APP_URL", "http://localhost"))
 	if c.AppKey, err = appKey(or("APP_KEY", ""), filepath.Join(c.Storage, "app", "private", "app.key"), c.Demo); err != nil {
 		return nil, err
 	}
 	return c, nil
+}
+
+// warn notes a value that does not count. 1.x started with any of them, so 2.x does too.
+func (c *Config) warn(format string, args ...any) {
+	c.Warnings = append(c.Warnings, fmt.Sprintf(format, args...))
+}
+
+func (c *Config) parseURL(v string) *url.URL {
+	if u, err := url.Parse(v); err == nil && u.Host != "" {
+		return u
+	}
+	if u, err := url.Parse("http://" + v); err == nil && u.Hostname() != "" && !strings.Contains(v, "://") {
+		c.warn("APP_URL beginnt nicht mit https:// oder http://, Passkeys gehen so nicht")
+		return u
+	}
+	c.warn("APP_URL ist keine Adresse, Passkeys gehen so nicht")
+	return &url.URL{Scheme: "http", Host: "localhost"}
 }
 
 func flag(v string) bool {
@@ -170,29 +187,36 @@ type Proxies struct {
 	nets []netip.Prefix
 }
 
-func parseProxies(v string) (Proxies, error) {
+// The networks the name "private_ranges" stands for, as in 1.x.
+const privateRanges = "127.0.0.0/8,10.0.0.0/8,192.168.0.0/16,172.16.0.0/12,169.254.0.0/16,0.0.0.0/8,240.0.0.0/4,::1/128,fc00::/7,fe80::/10"
+
+func (c *Config) parseProxies(v string) Proxies {
 	var p Proxies
 	for part := range strings.SplitSeq(v, ",") {
 		part = strings.TrimSpace(part)
 		switch {
 		case part == "":
-		case part == "*" || part == "**":
+		case part == "*" || part == "**" || part == "REMOTE_ADDR":
 			p.all = true
+		case part == "private_ranges" || part == "PRIVATE_SUBNETS":
+			p.nets = append(p.nets, c.parseProxies(privateRanges).nets...)
 		case strings.Contains(part, "/"):
 			n, err := netip.ParsePrefix(part)
 			if err != nil {
-				return p, fmt.Errorf("TRUSTED_PROXIES: %q ist kein Netz", part)
+				c.warn("TRUSTED_PROXIES: %q ist kein Netz und zählt nicht", part)
+				continue
 			}
 			p.nets = append(p.nets, n.Masked())
 		default:
 			a, err := netip.ParseAddr(part)
 			if err != nil {
-				return p, fmt.Errorf("TRUSTED_PROXIES: %q ist keine Adresse", part)
+				c.warn("TRUSTED_PROXIES: %q ist keine Adresse und zählt nicht", part)
+				continue
 			}
 			p.nets = append(p.nets, netip.PrefixFrom(a.Unmap(), a.Unmap().BitLen()))
 		}
 	}
-	return p, nil
+	return p
 }
 
 // Trust says whether the headers of a connection from addr count.
@@ -216,9 +240,9 @@ func (p Proxies) Client(remote netip.Addr, forwarded []string) netip.Addr {
 	hops := strings.Split(strings.Join(forwarded, ","), ",")
 	client := remote.Unmap()
 	for i := len(hops) - 1; i >= 0; i-- {
-		a, err := netip.ParseAddr(strings.TrimSpace(hops[i]))
-		if err != nil {
-			break
+		a, ok := hop(hops[i])
+		if !ok { // "unknown" and the like
+			continue
 		}
 		client = a.Unmap()
 		if p.all || !p.Trust(client) {
@@ -226,4 +250,14 @@ func (p Proxies) Client(remote netip.Addr, forwarded []string) netip.Addr {
 		}
 	}
 	return client
+}
+
+// hop reads an address of X-Forwarded-For; some proxies add the port.
+func hop(v string) (netip.Addr, bool) {
+	v = strings.TrimSpace(v)
+	if a, err := netip.ParseAddr(strings.Trim(v, "[]")); err == nil {
+		return a, true
+	}
+	a, err := netip.ParseAddrPort(v)
+	return a.Addr(), err == nil
 }

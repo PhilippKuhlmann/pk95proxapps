@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -37,6 +38,9 @@ func NormalizeURL(raw string) (string, error) {
 	port := u.Port()
 	if port == "" {
 		port = "8006"
+	}
+	if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
+		return "", invalid
 	}
 	return "https://" + net.JoinHostPort(strings.ToLower(u.Hostname()), port), nil
 }
