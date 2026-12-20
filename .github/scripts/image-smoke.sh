@@ -5,7 +5,8 @@
 #   2. PK95 Core mode: /core/health, /core/manifest with the service token (and 401 without)
 #   2b. demo mode: the login page shows the demo account, the sample data is there after login,
 #       changing something is refused, and nothing was written to the data volume
-#   3. upgrade: the last release on a volume, then this image on the same volume
+#   3. upgrade and way back: the last release on a volume, this image on the same volume, then the last
+#      release again; the account made at the beginning signs in every time
 # Usage: image-smoke.sh <image> <expected version> [<previous image>]
 set -euo pipefail
 
@@ -94,20 +95,38 @@ if docker exec smoke-demo sh -c 'ls /app/storage/database.sqlite /app/storage/ap
   echo "Demo hat ins Volume geschrieben" >&2; exit 1
 fi
 
+# account: "setup <code>" creates the account, "login" signs in with it; fails when the page does not open then.
+account() { # port setup|login [code]
+  local url="http://127.0.0.1:$1" jar page token code
+  jar="$(mktemp)"
+  page="$(curl -sf -c "$jar" "$url/$2")"
+  token="$(grep -o 'name="_token" value="[^"]*"' <<<"$page" | sed -n '1{s/.*value="//; s/"$//; p;}')"
+  curl -sf -b "$jar" -c "$jar" -o /dev/null --data-urlencode "_token=$token" --data-urlencode "code=${3:-}" \
+    -d username=smoke --data-urlencode "password=$password" --data-urlencode "password2=$password" "$url/$2"
+  code="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' "$url/connections")"
+  rm -f "$jar"
+  [[ "$code" == 200 ]] || { echo "Anmeldung an $url ($2): HTTP $code" >&2; return 1; }
+}
+
 if [[ -n "$previous" ]]; then
-  echo "==> Update von $previous"
+  password="$(openssl rand -hex 16)"
   docker volume create pk95proxapps-smoke >/dev/null
   docker pull -q "$previous" >/dev/null
-  start smoke-previous 18083 "$previous" -v pk95proxapps-smoke:/app/storage -e APP_URL=http://127.0.0.1:18083
-  wait_for http://127.0.0.1:18083/up
-  key_before="$(docker exec smoke-previous cat /app/storage/app/private/app.key)"
-  docker rm -f smoke-previous >/dev/null
-  start smoke-upgraded 18083 "$image" -v pk95proxapps-smoke:/app/storage -e APP_URL=http://127.0.0.1:18083
-  wait_for http://127.0.0.1:18083/up
-  key_after="$(docker exec smoke-upgraded cat /app/storage/app/private/app.key)"
-  [[ "$key_before" == "$key_after" ]] || { echo "Anwendungsschlüssel nach dem Update anders" >&2; exit 1; }
-  migrations="$(docker exec -u www-data smoke-upgraded php artisan migrate:status --no-interaction)"
-if grep -q Pending <<<"$migrations"; then echo "Offene Migrationen nach dem Update" >&2; exit 1; fi
+  # on the same volume: the last release, this image, and back again – data and key stay usable both ways
+  for step in "before $previous" "upgraded $image" "back $previous"; do
+    name="smoke-${step%% *}" img="${step#* }"
+    echo "==> Auf demselben Volume: $img"
+    start "$name" 18083 "$img" -v pk95proxapps-smoke:/app/storage -e APP_URL=http://127.0.0.1:18083
+    wait_for http://127.0.0.1:18083/up
+    if [[ "$name" == smoke-before ]]; then
+      logs="$(docker logs "$name" 2>&1)"
+      account 18083 setup "$(sed -n 's/^.*==> Einrichtungscode: *//p' <<<"$logs" | sed -n '1p' | tr -d '\r')"
+      key="$(docker exec "$name" cat /app/storage/app/private/app.key)"
+    fi
+    account 18083 login
+    [[ "$(docker exec "$name" cat /app/storage/app/private/app.key)" == "$key" ]] || { echo "Anwendungsschlüssel anders" >&2; exit 1; }
+    docker rm -f "$name" >/dev/null
+  done
 fi
 
 echo "==> Image in Ordnung"

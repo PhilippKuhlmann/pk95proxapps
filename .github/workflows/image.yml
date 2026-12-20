@@ -12,29 +12,27 @@ permissions:
   packages: write
 
 jobs:
-  test:
+  go:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
+      - uses: actions/setup-go@v5
         with:
-          php-version: '8.4'
-          coverage: none
-      - run: composer install --no-interaction --prefer-dist
-      # The views include the Vite build (public/build/manifest.json).
+          go-version-file: go.mod
+      # The program carries the Vite build (public/build).
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci && npm run build
-      - run: cp .env.example .env && php artisan key:generate
-      - run: php artisan test
-      - run: vendor/bin/pint --test
+      - run: test -z "$(gofmt -l main.go internal)"
+      - run: go vet ./...
+      - run: go test -race ./...
 
   # Pull requests build the image too (without login or push), start it and check it,
   # so a broken Dockerfile or entrypoint shows before the release tag.
   image:
-    needs: test
+    needs: go
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -95,3 +93,11 @@ jobs:
           .github/scripts/image-smoke.sh ghcr.io/philippkuhlmann/pk95-proxapps:smoke \
             "${{ steps.version.outputs.version }}" \
             ${previous:+ghcr.io/philippkuhlmann/pk95-proxapps:${previous#v}}
+      # With data in every table and work under way: the last 1.x, this image, 1.x again and this image again.
+      - uses: actions/setup-go@v5
+        if: github.event_name == 'pull_request'
+        with:
+          go-version-file: go.mod
+      - name: Upgrade from 1.x and way back
+        if: github.event_name == 'pull_request'
+        run: sh tools/upgrade/ci.sh ghcr.io/philippkuhlmann/pk95-proxapps:1.7.0 ghcr.io/philippkuhlmann/pk95-proxapps:smoke

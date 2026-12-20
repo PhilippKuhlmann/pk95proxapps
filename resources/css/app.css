@@ -2,10 +2,9 @@
 
 @plugin '@tailwindcss/forms';
 
-@source "../views";
 @source "../js";
 @source "../ui-kit";
-@source "../../app/Livewire";
+@source "../../internal/**/*.{templ,go}";
 @source inline("-translate-x-full lg:-translate-x-full! lg:ml-0! hidden overflow-hidden transform-none");
 
 /* Colours, radii and component classes of PK95 Core: a copy of ui-kit/src/theme.css (Core v1.42.1). */

@@ -132,7 +132,7 @@ Nach der Anmeldung dieselben Seiten wie unter Core, in der eigenen Oberfläche:
 ```yaml
 services:
   proxapps:
-    image: ghcr.io/philippkuhlmann/pk95-proxapps:1.7.0
+    image: ghcr.io/philippkuhlmann/pk95-proxapps:2.0.0
     container_name: pk95-proxapps
     restart: unless-stopped
     ports:
@@ -182,6 +182,10 @@ docker compose pull && docker compose up -d
 Vorher in `compose.yaml` den Image-Tag auf die neue Version setzen. Migrationen laufen beim Start
 automatisch.
 
+**Von 1.x auf 2.0:** Version 2.0 übernimmt alle Daten und ergänzt die Datenbank nur. Vor der ersten Änderung
+legt sie eine Kopie als `database-vor-2.0.sqlite` daneben ab. Zurück geht es mit dem Image-Tag `1.7.0`: 1.7 liest
+auch, was mit 2.0 dazugekommen ist. Die Befehle `php artisan …` gibt es in 2.0 nicht mehr.
+
 **Sicherung:** das ganze Volume sichern, am besten bei gestopptem Container. Compose stellt dem
 Volume-Namen den Projektnamen voran (`docker volume ls` zeigt ihn), z. B.:
 
@@ -197,7 +201,7 @@ docker compose start
 Mit `PK95_DEMO=1` startet ProxApps als Demo, ganz ohne Proxmox:
 
 ```bash
-docker run --rm -p 8080:8080 -e PK95_DEMO=1 ghcr.io/philippkuhlmann/pk95-proxapps:1.7.0
+docker run --rm -p 8080:8080 -e PK95_DEMO=1 ghcr.io/philippkuhlmann/pk95-proxapps:2.0.0
 ```
 
 Anmeldung mit Benutzer `demo` und Passwort `pk95-demo-2026` (die Anmeldeseite zeigt beides an).
@@ -207,8 +211,7 @@ Anmeldung mit Benutzer `demo` und Passwort `pk95-demo-2026` (die Anmeldeseite ze
   (Muster GmbH, LAN 192.168.10.0/24).
 - Die Demo ist schreibgeschützt: Ansehen, Suchen, Filtern und Formulare ausfüllen geht, aber
   Speichern, Löschen, Ausrollen, Updates und Container-Aktionen meldet sie mit „In der Demo nicht
-  möglich.“ Das gilt automatisch für jede Aktion, die nicht ausdrücklich als harmlos markiert ist
-  (`App\Demo\DemoAllowed`).
+  möglich.“ Das gilt automatisch für jede Aktion, die nicht ausdrücklich als harmlos markiert ist.
 - Nichts verlässt den Container: keine Anfrage an Proxmox, kein SSH, kein Ping ins Netz.
 - Jeder Start beginnt frisch: Datenbank und Schlüssel liegen in einem temporären Verzeichnis, nie im
   Volume. Unter PK95 Core hat die Variable keine Wirkung.
@@ -232,16 +235,26 @@ Betrieb ohne Core bleiben sie leer.
 
 ## Entwicklung
 
-Laravel 13, Livewire 4, Tailwind 4 (Vite), SQLite und Queue-Worker. Im Image laufen nginx, php-fpm und
-die Worker unter supervisord.
+Ein Programm in Go mit [templ](https://templ.guide)-Vorlagen, Tailwind 4 (Vite) und SQLite. Die Seiten sprechen
+mit dem Browser-Skript von Livewire und Alpine (`internal/live`). 1.x war in PHP geschrieben;
+sein Code steht unter dem Tag `v1.7.0`.
 
 ```bash
-composer install && npm install
-cp .env.example .env && php artisan key:generate && php artisan migrate
-npm run dev  &  php artisan serve  &  php artisan queue:work --timeout=3700
-php artisan test
+npm install && npm run build
+PK95_DEMO=1 PK95PROXAPPS_LISTEN=127.0.0.1:8080 go run .
+go test -race ./...
+gofmt -l main.go internal
 ```
 
+- `main.go` startet das Programm, `internal/` enthält Seiten, API, Bereitstellung, Updates und die Anbindung an Proxmox.
+  `catalog/` sind die Apps, `resources/` Stile, Skripte und die Grundeinrichtung eines Containers.
+- Ohne Proxmox entwickeln: `go run ./internal/pvetest/devserver` startet mit Beispieldaten und einem
+  nachgebauten Cluster auf 127.0.0.1:8095.
+- `sh tools/upgrade/ci.sh <Image von 1.x> <Image von 2.0>` prüft Umstieg und Rückweg mit beiden Programmen und
+  erfundenen Daten (braucht Docker unter Linux); in der CI läuft das bei jedem Pull Request. `old.php` läuft dabei im
+  Image von 1.x und ist die einzige PHP-Datei hier.
+- Nach Änderungen an `*.templ` die Go-Dateien neu erzeugen und mit einchecken:
+  `go run github.com/a-h/templ/cmd/templ@v0.3.1118 generate`.
 - Image aus dem Quellcode bauen: `docker compose up -d --build` mit der `docker-compose.yml` im Repo.
   Sie baut mit `network: host`, damit Paket-Downloads bei einer Uplink-MTU unter 1500 (z. B. PPPoE)
   nicht abbrechen.

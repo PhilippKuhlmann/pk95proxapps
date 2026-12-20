@@ -1,0 +1,319 @@
+package ui
+
+// themeScript stands inline in <head>, so the page never flashes in the wrong theme. A page swapped by
+// wire:navigate loses the class; resources/js/app.js applies it again.
+const themeScript = `<script>
+    window.pk95ApplyTheme = function () {
+        let dark;
+        try {
+            const stored = localStorage.getItem('color-theme');
+            dark = stored === 'dark' || (stored === null && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        } catch (e) {
+            dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        }
+        document.documentElement.classList.toggle('dark', dark);
+    };
+    window.pk95ApplyTheme();
+</script>`
+
+// liveStyles are the rules Livewire's browser script expects on the page.
+const liveStyles = `<style>[wire\:loading][wire\:loading],[wire\:loading\.delay][wire\:loading\.delay],[wire\:loading\.inline-block][wire\:loading\.inline-block],[wire\:loading\.inline][wire\:loading\.inline],[wire\:loading\.block][wire\:loading\.block],[wire\:loading\.flex][wire\:loading\.flex],[wire\:loading\.table][wire\:loading\.table],[wire\:loading\.grid][wire\:loading\.grid],[wire\:loading\.inline-flex][wire\:loading\.inline-flex],[wire\:loading\.delay\.none][wire\:loading\.delay\.none],[wire\:loading\.delay\.shortest][wire\:loading\.delay\.shortest],[wire\:loading\.delay\.shorter][wire\:loading\.delay\.shorter],[wire\:loading\.delay\.short][wire\:loading\.delay\.short],[wire\:loading\.delay\.default][wire\:loading\.delay\.default],[wire\:loading\.delay\.long][wire\:loading\.delay\.long],[wire\:loading\.delay\.longer][wire\:loading\.delay\.longer],[wire\:loading\.delay\.longest][wire\:loading\.delay\.longest],[wire\:offline][wire\:offline],[wire\:dirty]:not(textarea):not(input):not(select){display:none}:root{--livewire-progress-bar-color:#2299dd}[x-cloak="x-cloak"],[x-cloak=""],[wire\:cloak="wire:cloak"],[wire\:cloak=""]{display:none!important}dialog#livewire-error::backdrop{background-color:rgba(0,0,0,.6)}</style>`
+
+templ head(p Page, viewport string) {
+	<meta charset="utf-8"/>
+	<meta name="viewport" content={ viewport }/>
+	<meta name="csrf-token" content={ p.CSRF }/>
+	<title>{ p.title() }</title>
+	<link rel="icon" href="/img/logo.svg" type="image/svg+xml"/>
+	@templ.Raw(themeScript)
+	<link rel="stylesheet" href={ p.CSS } data-navigate-track="reload"/>
+	<script type="module" src={ p.JS } data-navigate-track="reload"></script>
+	@templ.Raw(liveStyles)
+}
+
+// liveScripts must run only once: wire:navigate swaps the body, and a second run would leave the page without
+// a working script.
+templ liveScripts(p Page) {
+	<script src={ p.LiveScript } data-csrf={ p.CSRF } data-module-url={ p.LivePrefix } data-update-uri={ p.LivePrefix + "/update" } data-navigate-once="true"></script>
+}
+
+// Layout is a page with navigation.
+templ Layout(p Page) {
+	<!DOCTYPE html>
+	<html lang="de">
+		<head>
+			@head(p, "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no")
+		</head>
+		<body class="antialiased font-DINPro bg-gray-100 text-gray-900 dark:bg-gray-900 dark:text-gray-100" x-data="seitenlayout" x-on:keydown.escape.window="mobilOffen && mobilUmschalten(false)">
+			@navigation(p)
+			@aside(p)
+			<div class="mt-16 lg:ml-64" x-bind:class="{ 'lg:ml-0!': menuEin }"></div>
+			<main class="lg:ml-64 pb-10" x-bind:class="{ 'lg:ml-0!': menuEin }">
+				if p.Demo {
+					@demoBanner()
+				}
+				{ children... }
+			</main>
+			@toasts(p)
+			@confirmDialog()
+			@liveScripts(p)
+		</body>
+	</html>
+}
+
+// Guest is a page without sign-in.
+templ Guest(p Page) {
+	<!DOCTYPE html>
+	<html lang="de">
+		<head>
+			@head(p, "width=device-width, initial-scale=1")
+		</head>
+		<body class="antialiased font-DINPro text-gray-900 dark:text-gray-100">
+			<div class="relative">
+				<div class="absolute top-3 right-3 z-20 flex items-center gap-2">
+					@themeToggle("text-gray-500 dark:text-gray-400 hover:bg-white/70 dark:hover:bg-gray-800")
+				</div>
+				{ children... }
+			</div>
+			@liveScripts(p)
+		</body>
+	</html>
+}
+
+templ themeToggle(class string) {
+	<button id="theme-toggle" type="button" data-tip="Zwischen hellem und dunklem Erscheinungsbild wechseln" aria-label="Zwischen hellem und dunklem Erscheinungsbild wechseln" class={ cls("bar-btn", class) }>
+		@Icon(I{Name: "moon", Class: "hidden", Attrs: A{"id": "theme-toggle-dark-icon"}})
+		@Icon(I{Name: "sun", Class: "hidden", Attrs: A{"id": "theme-toggle-light-icon"}})
+	</button>
+}
+
+// navigation is the top bar, measured against PK95 Backup's.
+templ navigation(p Page) {
+	<nav class="fixed top-0 z-50 flex h-16 w-full items-center justify-between gap-3 border-b border-gray-200 bg-white pl-3 pr-5 max-[480px]:gap-1.5 max-[480px]:pl-1 max-[480px]:pr-1.5 dark:border-gray-700 dark:bg-gray-800">
+		<div class="flex min-w-0 items-center gap-1">
+			<button type="button" x-on:click="mobilUmschalten()" aria-controls="logo-sidebar" x-bind:aria-expanded="mobilOffen.toString()" class="bar-btn lg:hidden">
+				<span class="sr-only">Seitenleiste öffnen</span>
+				@Icon(I{Name: "menu"})
+			</button>
+			<button type="button" x-on:click="menuUmschalten()" x-bind:aria-expanded="(! menuEin).toString()" x-bind:data-tip="menuEin ? 'Menü ausklappen' : 'Menü einklappen'" class="bar-btn hidden lg:inline-flex">
+				<span class="sr-only">Menü ein- oder ausklappen</span>
+				@Icon(I{Name: "menu"})
+			</button>
+			<a href="/" class="ml-2 flex min-w-0 max-[480px]:ml-0.5" aria-label="PK95 ProxApps – Start">
+				<span class="flex min-w-0 items-center gap-2 max-[360px]:gap-1.5">
+					<img src="/img/logo.svg" alt="" width="32" height="32" class="h-8 w-8 shrink-0 max-[360px]:h-[26px] max-[360px]:w-[26px]"/>
+					<span class="truncate whitespace-nowrap font-CoconPro text-2xl leading-normal tracking-[-0.01em] text-chathams-blue-800 max-[720px]:text-lg max-[480px]:text-[17px] max-[360px]:text-[15px] dark:text-gray-100"><span class="max-[480px]:hidden">PK95 </span>ProxApps</span>
+				</span>
+			</a>
+		</div>
+		<div class="flex shrink-0 items-center gap-1 max-[480px]:gap-0">
+			@themeToggle("")
+			@userMenu(p)
+		</div>
+	</nav>
+}
+
+templ userMenu(p Page) {
+	<div class="relative" x-data="{ offen: false }" x-on:click.outside="offen = false" x-on:keydown.escape.window="offen = false">
+		<button type="button" x-on:click="offen = ! offen" x-bind:aria-expanded="offen.toString()" data-tip={ p.User } data-user-chip class="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm/normal font-medium text-gray-700 transition-colors hover:bg-gray-100 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-cerulean-500 max-[480px]:px-1.5 dark:text-gray-200 dark:hover:bg-gray-700">
+			<span class="sr-only">Benutzermenü öffnen</span>
+			<span class="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full bg-cerulean-100 text-[13px]/normal font-bold uppercase text-cerulean-700" aria-hidden="true">{ initials(p.User) }</span>
+			<span class="max-w-40 truncate max-[720px]:hidden" aria-hidden="true">{ p.User }</span>
+		</button>
+		<div x-show="offen" x-cloak x-transition:enter="transition ease-out duration-100" x-transition:enter-start="opacity-0 scale-95" x-transition:leave="transition ease-in duration-75" x-transition:leave-end="opacity-0 scale-95" class="absolute right-0 mt-2 z-50 min-w-56 rounded-lg border border-chathams-blue-200 bg-white text-base shadow-xl dark:border-gray-700 dark:bg-gray-800">
+			<div class="border-b border-chathams-blue-100 px-4 py-3 dark:border-gray-700">
+				<p class="truncate text-sm text-gray-900 dark:text-gray-100">Angemeldet als</p>
+				<p class="mt-0.5 truncate font-mono text-xs text-gray-500 dark:text-gray-400">{ p.User }</p>
+			</div>
+			<ul class="py-1">
+				<li>
+					@dropdownLink("/profile", "key", "Passwort und Passkeys")
+				</li>
+				<li>
+					@dropdownLink("/settings", "cog", "Einstellungen")
+				</li>
+			</ul>
+			<div class="border-t border-chathams-blue-100 py-1 dark:border-gray-700">
+				<form method="POST" action="/logout">
+					<input type="hidden" name="_token" value={ p.CSRF }/>
+					<button type="submit" class="flex w-full items-center gap-2.5 px-4 py-2 text-sm transition-colors text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-900/30 dark:hover:text-red-300">
+						@Icon(I{Name: "logout", Class: "h-4 w-4 shrink-0"})
+						Abmelden
+					</button>
+				</form>
+			</div>
+		</div>
+	</div>
+}
+
+templ dropdownLink(href, icon, label string) {
+	<a href={ templ.URL(href) } class="flex items-center gap-2.5 px-4 py-2 text-sm text-gray-700 transition-colors hover:bg-chathams-blue-50 hover:text-cerulean-700 dark:text-gray-300 dark:hover:bg-gray-700">
+		@Icon(I{Name: icon, Class: "h-4 w-4 shrink-0 text-gray-400"})
+		{ label }
+	</a>
+}
+
+templ aside(p Page) {
+	<div x-show="mobilOffen" x-cloak x-on:click="mobilUmschalten(false)" x-transition.opacity class="bg-gray-900/50 dark:bg-gray-900/80 fixed inset-0 z-30 lg:hidden" aria-hidden="true"></div>
+	<aside id="logo-sidebar" class="fixed top-0 left-0 z-40 w-64 h-screen pt-20 transition-transform -translate-x-full text-gray-900 bg-white border-r border-gray-200 lg:translate-x-0 dark:bg-gray-800 dark:border-gray-700" x-bind:class="{ 'lg:-translate-x-full!': menuEin, 'translate-x-0!': mobilOffen }" aria-label="Seitenleiste">
+		<div class="flex justify-between flex-col h-full px-3 pb-4 overflow-y-auto bg-white dark:bg-gray-800">
+			<ul class="space-y-1">
+				@topLink("/", "Start", "home", p.Active == "dashboard")
+				@topLink("/apps", "App-Katalog", "apps", p.Active == "apps")
+				@topLink("/deployments", "Deployments", "rocket", p.Active == "deployments")
+				@topLink("/updates", "Updates", "refresh", p.Active == "updates")
+				@topLink("/connections", "Proxmox-Verbindungen", "server", p.Active == "connections")
+				@topLink("/settings", "Einstellungen", "cog", p.Active == "settings")
+			</ul>
+			<span class="mt-10 pt-3 text-center text-xs/normal text-gray-500 border-t border-gray-200 dark:border-gray-700 dark:text-gray-400">
+				PK95 ProxApps { p.Version }
+			</span>
+		</div>
+	</aside>
+}
+
+// topLink is an entry of the sidebar.
+templ topLink(href, label, icon string, active bool) {
+	<li>
+		<a
+			href={ templ.URL(href) }
+			if active {
+				aria-current="page"
+			}
+			class={ cls(
+				"group flex items-center w-full rounded-lg font-medium transition-colors p-2 text-sm/normal",
+				when(active, "bg-cerulean-50 text-cerulean-700 dark:bg-gray-700 dark:text-cerulean-400",
+					"text-gray-700 hover:bg-gray-100 hover:text-cerulean-700 dark:text-gray-200 dark:hover:bg-gray-700/50 dark:hover:text-cerulean-400"),
+			) }
+		>
+			@Icon(I{Name: icon, Class: cls("shrink-0 transition-colors",
+				when(active, "text-cerulean-600 dark:text-cerulean-500", "text-gray-400 group-hover:text-cerulean-600 dark:text-gray-500 dark:group-hover:text-cerulean-500"))})
+			<span class="flex-1 text-left truncate ml-3">{ label }</span>
+		</a>
+	</li>
+}
+
+templ demoBanner() {
+	<div class="m-3 mb-0 flex items-center gap-2 rounded-lg border border-cerulean-200 bg-cerulean-50 px-3 py-2 text-sm text-cerulean-800 dark:border-cerulean-900 dark:bg-cerulean-950 dark:text-cerulean-200" role="note" data-demo-banner>
+		@Icon(I{Name: "info", Class: "h-4 w-4 shrink-0"})
+		<span><strong>Demo</strong>: Alle Daten sind Beispieldaten, nichts davon ist echt. Du kannst alles ansehen, Speichern und Ändern ist gesperrt.</span>
+	</div>
+}
+
+// toasts show messages bottom right: those of the request before and the event "notice" of a component.
+templ toasts(p Page) {
+	<div class="pointer-events-none fixed bottom-4 right-4 z-[60] flex w-full max-w-sm flex-col items-end gap-2">
+		<div x-data={ "toast('error', " + js(p.Error) + ")" } x-on:notice.window="empfangen($event.detail)" x-show="show" x-cloak x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-2" x-transition:leave="transition ease-in duration-150" x-transition:leave-end="opacity-0 translate-y-2" class="pointer-events-auto flex items-start p-4 w-full max-w-sm text-gray-700 bg-white border border-red-200 rounded-xl shadow-lg dark:text-gray-200 dark:bg-gray-800 dark:border-red-900" role="alert">
+			<div class="inline-flex shrink-0 justify-center items-center w-8 h-8 text-red-500 bg-red-100 rounded-lg dark:bg-red-800 dark:text-red-200">
+				@Icon(I{Name: "warn", Class: "h-5 w-5", Stroke: "2.2"})
+			</div>
+			<div class="ml-3 mr-2 self-center text-sm font-normal wrap-anywhere" x-text="text"></div>
+			@toastClose()
+		</div>
+		<div x-data={ "toast('success', " + js(p.Success) + ")" } x-on:notice.window="empfangen($event.detail)" x-show="show" x-cloak x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-2" x-transition:leave="transition ease-in duration-150" x-transition:leave-end="opacity-0 translate-y-2" class="pointer-events-auto flex items-center p-4 w-full max-w-xs text-gray-700 bg-white border border-gray-100 rounded-xl shadow-lg dark:text-gray-200 dark:bg-gray-800 dark:border-gray-700" role="status" aria-live="polite">
+			<div class="inline-flex shrink-0 justify-center items-center w-8 h-8 text-green-500 bg-green-100 rounded-lg dark:bg-green-800 dark:text-green-200">
+				@Icon(I{Name: "check", Class: "h-5 w-5", Stroke: "2.2"})
+			</div>
+			<div class="ml-3 mr-2 text-sm font-normal" x-text="text"></div>
+			@toastClose()
+		</div>
+	</div>
+}
+
+templ toastClose() {
+	<button type="button" x-on:click="show = false" class="ml-auto -mx-1.5 -my-1.5 shrink-0 bg-white text-gray-400 hover:text-gray-900 rounded-lg focus:ring-2 focus:ring-gray-300 p-1.5 hover:bg-gray-100 inline-flex h-8 w-8 dark:text-gray-500 dark:hover:text-white dark:bg-gray-800 dark:hover:bg-gray-700">
+		<span class="sr-only">Schließen</span>
+		@Icon(I{Name: "x", Class: "h-5 w-5"})
+	</button>
+}
+
+// confirmDialog asks before destructive actions, driven by Alpine.store('confirm'). Cancel gets the
+// focus: whoever dismisses it with the keyboard must not delete anything. Escape and a click next to it do the same.
+templ confirmDialog() {
+	<div x-data x-show="$store.confirm.open" x-cloak x-on:keydown.escape.window="$store.confirm.cancel()" class="fixed inset-0 z-[60] flex items-center justify-center p-4">
+		<div x-show="$store.confirm.open" x-transition.opacity.duration.150ms x-on:click="$store.confirm.cancel()" aria-hidden="true" class="absolute inset-0 bg-gray-900/60 dark:bg-black/70"></div>
+		<div x-show="$store.confirm.open" x-transition:enter="ease-out duration-150" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100" x-transition:leave="ease-in duration-100" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95" role="dialog" aria-modal="true" x-bind:aria-label="$store.confirm.title" class="relative w-full max-w-md rounded-lg border border-gray-200 bg-white shadow-xl dark:border-gray-700 dark:bg-gray-800">
+			<div class="flex gap-4 p-6">
+				<span x-bind:class="$store.confirm.tone === 'blue' ? 'bg-cerulean-100 text-cerulean-600 dark:bg-cerulean-900 dark:text-cerulean-300' : 'bg-red-100 text-red-600 dark:bg-red-900 dark:text-red-400'" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full" aria-hidden="true">
+					<template x-if="$store.confirm.tone === 'blue'">
+						@Icon(I{Name: "refresh", Class: "h-5 w-5"})
+					</template>
+					<template x-if="$store.confirm.tone !== 'blue'">
+						@Icon(I{Name: "trash", Class: "h-5 w-5"})
+					</template>
+				</span>
+				<div class="min-w-0 flex-1">
+					<h2 class="font-DINPro-bold text-gray-900 dark:text-gray-100" x-text="$store.confirm.title"></h2>
+					<p x-show="$store.confirm.text" class="mt-2 text-sm leading-relaxed text-gray-500 dark:text-gray-400" x-text="$store.confirm.text"></p>
+				</div>
+			</div>
+			<div class="flex justify-end gap-2 border-t border-gray-200 px-6 py-4 dark:border-gray-700">
+				@Button(B{Type: "button", Color: "gray", Label: "Abbrechen", Attrs: A{"id": "confirm-cancel", "x-on:click": "$store.confirm.cancel()"}})
+				<button type="button" x-on:click="$store.confirm.ok()" x-bind:class="$store.confirm.tone === 'blue' ? 'bg-cerulean-600 hover:bg-cerulean-700 focus:ring-cerulean-500' : 'bg-red-600 hover:bg-red-700 focus:ring-red-500'" class="items-center justify-center gap-1.5 rounded-lg font-DINPro-bold shadow-xs transition-colors focus:outline-hidden focus:ring-2 focus:ring-offset-2 disabled:opacity-50 inline-flex px-4 py-2 text-sm text-white dark:focus:ring-offset-gray-800" x-text="$store.confirm.button"></button>
+			</div>
+		</div>
+	</div>
+}
+
+// Sheet is the card of every page without sign-in. drawing is the path of a picture next to the card from lg
+// on, without the ending (/ui/plans/proxapps → proxapps.svg and proxapps-dark.svg, files of the UI kit);
+// without it the card stands in the middle.
+templ Sheet(p Page, head, foot, drawing string) {
+	<div class={ cls("relative grid min-h-screen items-center gap-10 overflow-hidden px-5 py-16 sm:px-10 lg:px-12 xl:gap-12 xl:px-16 bg-linear-to-b from-chathams-blue-50 to-chathams-blue-100 dark:from-gray-900 dark:to-cerulean-950", when(drawing != "", "lg:grid-cols-[26rem_1fr]", "")) }>
+		<div class="netzplan-raster pointer-events-none absolute inset-0 opacity-60 text-chathams-blue-100 dark:text-cerulean-950"></div>
+		<div class={ cls("relative z-10 mx-auto w-full max-w-md rounded-lg border border-chathams-blue-200 bg-white shadow-xl dark:border-gray-700 dark:bg-gray-800", when(drawing != "", "lg:mx-0", "")) }>
+			<div class="flex items-center justify-between gap-4 border-b border-chathams-blue-100 px-6 py-3 font-mono text-[11px] uppercase tracking-[0.15em] text-gray-500 dark:border-gray-700 dark:text-gray-400">
+				<span>{ head }</span>
+				<span class="normal-case">{ p.Version }</span>
+			</div>
+			<div class="px-6 py-8">
+				<h1 class="mb-8 flex items-center gap-3">
+					<img src="/img/logo.svg" alt="" width="44" height="44" class="h-11 w-11 shrink-0"/>
+					<span class="font-CoconPro text-lg uppercase tracking-[0.13em] text-chathams-blue-800 sm:text-xl dark:text-gray-100">PK95 ProxApps</span>
+				</h1>
+				{ children... }
+			</div>
+			if foot != "" {
+				<div class="border-t border-chathams-blue-100 px-6 py-4 text-sm leading-relaxed text-gray-500 dark:border-gray-700 dark:text-gray-400">{ foot }</div>
+			}
+		</div>
+		if drawing != "" {
+			<img src={ drawing + ".svg" } alt="" loading="lazy" width="760" height="596" class="pointer-events-none relative hidden h-auto max-h-[82vh] w-full lg:block lg:dark:hidden"/>
+			<img src={ drawing + "-dark.svg" } alt="" loading="lazy" width="760" height="596" class="pointer-events-none relative hidden h-auto max-h-[82vh] w-full lg:dark:block"/>
+		}
+	</div>
+}
+
+// ErrorPage is shown when a page cannot be.
+templ ErrorPage(p Page, code, title, text string) {
+	<!DOCTYPE html>
+	<html lang="de">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<title>{ title } · PK95 ProxApps</title>
+			<link rel="icon" href="/img/logo.svg" type="image/svg+xml"/>
+			@templ.Raw(themeScript)
+			<link rel="stylesheet" href={ p.CSS } data-navigate-track="reload"/>
+		</head>
+		<body class="antialiased font-DINPro bg-gray-100 dark:bg-gray-900">
+			<div class="flex min-h-screen items-center justify-center p-6">
+				<div class="w-full max-w-md rounded-lg border border-chathams-blue-200 bg-white shadow-xl dark:border-gray-700 dark:bg-gray-800">
+					<div class="flex items-center justify-between gap-4 border-b border-chathams-blue-100 px-6 py-3 font-mono text-[11px] uppercase tracking-[0.15em] text-gray-500 dark:border-gray-700 dark:text-gray-400">
+						<span>Fehler</span>
+						<span>{ code }</span>
+					</div>
+					<div class="px-6 py-8">
+						<div class="mb-6 flex items-center gap-3">
+							<img src="/img/logo.svg" alt="" width="40" height="40" class="h-10 w-10"/>
+							<span class="font-CoconPro text-lg uppercase tracking-[0.13em] text-chathams-blue-800 dark:text-gray-100">PK95 ProxApps</span>
+						</div>
+						<div class="text-2xl font-CoconPro text-gray-900 dark:text-gray-100">{ title }</div>
+						<p class="mt-2 text-sm text-gray-600 dark:text-gray-300">{ text }</p>
+						<a href="/" class="mt-6 inline-flex items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-DINPro-bold shadow-xs transition-colors bg-cerulean-600 text-white hover:bg-cerulean-700 focus:outline-hidden focus:ring-2 focus:ring-cerulean-500 focus:ring-offset-2">Zum Dashboard</a>
+					</div>
+				</div>
+			</div>
+		</body>
+	</html>
+}

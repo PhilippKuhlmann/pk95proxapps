@@ -1,0 +1,471 @@
+package pages
+
+import (
+	"cmp"
+	"fmt"
+	"pk95proxapps/internal/format"
+	"pk95proxapps/internal/live"
+	"pk95proxapps/internal/ui"
+	"strings"
+)
+
+templ deployView(c *live.Ctx, p *deploy) {
+	<div>
+		@ui.Header(ui.H{Title: p.product.Name + " ausrollen", Back: "/apps", BackLabel: "App-Katalog", Badge: category(p.product.Category), Sub: p.origin()})
+		if len(p.lists.Connections) == 0 {
+			@ui.Callout(ui.Note{Title: "Noch keine Proxmox-Verbindung", Class: "m-3", Actions: plusLink("/connections/new", "Verbindung anlegen")}) {
+				Bevor du { p.product.Name } ausrollen kannst, lege eine Verbindung zu deinem Proxmox-Server an.
+			}
+		}
+		<form wire:key="form" x-data="secretFields" wire:submit="submit(secrets())" x-on:keydown.meta.enter.prevent="$el.requestSubmit()" x-on:keydown.ctrl.enter.prevent="$el.requestSubmit()" class="m-3 grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
+			@ui.Panel(ui.P{Class: "min-w-0 p-5 sm:p-6"}) {
+				<div wire:key="errors">
+					if len(c.Errors) > 0 {
+						@ui.Banner(c.Errors.First("_form"), "Bitte die rot markierten Felder prüfen.")
+					}
+				</div>
+				@target(p)
+				@identity(p)
+				@sizes(c, p)
+				@network(p)
+				if len(p.product.Parameters) > 0 {
+					@ui.Section("App-Einstellungen", false)
+					<div class={ twoColumns }>
+						for _, q := range p.product.Parameters {
+							@setting(&q)
+						}
+					</div>
+				}
+				@advanced(p)
+				<div class="mt-6 flex flex-row flex-wrap items-center justify-end gap-3 border-t border-gray-100 pt-5 dark:border-gray-700">
+					<span wire:loading wire:target="submit" class="text-xs text-cerulean-600 dark:text-cerulean-400">Prüfe Eingaben bei Proxmox …</span>
+					@ui.LinkButton("/apps", ui.B{Color: "gray", Label: "Abbrechen"})
+					@ui.Button(ui.B{Attrs: ui.A{"wire:loading.attr": "disabled", "wire:target": "submit", "disabled": len(p.lists.Connections) == 0}}) {
+						@ui.Icon(ui.I{Name: "rocket", Class: "h-4 w-4", Stroke: "2"})
+						Jetzt ausrollen
+					}
+				</div>
+			}
+			<aside class="flex min-w-0 flex-col gap-3 lg:sticky lg:top-20">
+				@about(p)
+				@summary(p)
+			</aside>
+		</form>
+	</div>
+}
+
+templ category(name string) {
+	<span class={ badge }>{ name }</span>
+}
+
+templ clonedFrom(p *deploy) {
+	Werte übernommen aus <a href={ templ.URL(deploymentURL(p.Cloned)) } class="text-cerulean-600 hover:underline">Deployment #{ fmt.Sprint(p.Cloned) }</a>
+}
+
+templ loads(target string) {
+	<span wire:loading wire:target={ target } class="text-xs text-cerulean-600 dark:text-cerulean-400">lädt …</span>
+}
+
+// checked is the live result for VMID and address: green when free, else the reason; a pulse while checking.
+templ checked(r *check, target string) {
+	<span wire:loading.flex wire:target={ target } class="hidden items-center gap-1 text-xs text-cerulean-600 dark:text-cerulean-400">
+		<span class="h-1.5 w-1.5 rounded-full bg-cerulean-500 animate-pulse"></span>prüfe …
+	</span>
+	if r != nil {
+		<span wire:loading.remove wire:target={ target } class={ "inline-flex max-w-[16rem] items-center gap-1 truncate rounded px-1.5 py-0.5 text-[11px] font-semibold", ui.When(r.OK, "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100", "bg-rose-100 text-rose-800 dark:bg-rose-900 dark:text-rose-100") } data-tip={ r.Msg }>
+			@ui.Icon(ui.I{Name: ui.When(r.OK, "check", "warn"), Class: "h-3 w-3 shrink-0", Stroke: "2.4"})
+			{ r.Msg }
+		</span>
+	}
+}
+
+// pick is a dropdown whose choice the page follows at once.
+func pick(id, name string, more ui.A) ui.In {
+	return ui.In{Field: "v." + name, Class: "mt-1", Attrs: ui.With(ui.A{"id": id, "wire:model.live": "v." + name}, more)}
+}
+
+templ target(p *deploy) {
+	@ui.Section("Ziel", true)
+	<div wire:key="problem">
+		if p.Problem != "" {
+			<div class="mt-3 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700/60 dark:bg-amber-900/20 dark:text-amber-200" role="alert">
+				@ui.Icon(ui.I{Name: "warn", Class: "mt-0.5 h-4 w-4 shrink-0"})
+				<span class="min-w-0 flex-1 wrap-anywhere">Proxmox-Abfrage fehlgeschlagen: { p.Problem }</span>
+				<button type="button" wire:click="loadNodes" class="shrink-0 text-sm font-medium text-amber-900 underline dark:text-amber-200">Erneut versuchen</button>
+			</div>
+		}
+	</div>
+	<div class={ twoColumns }>
+		@ui.Field(ui.F{Label: "Proxmox-Verbindung", For: "f-conn", Field: "v.connection_id", Required: true}) {
+			@ui.Select(pick("f-conn", "connection_id", nil)) {
+				<option value="">– bitte wählen –</option>
+				for _, c := range p.lists.Connections {
+					<option value={ fmt.Sprint(c.ID) }>{ c.Name }</option>
+				}
+			}
+		}
+		@ui.Field(ui.F{Label: "Node", For: "f-node", Field: "v.node", Required: true, Badge: loads("v.connection_id,loadNodes")}) {
+			@ui.Select(pick("f-node", "node", ui.A{"disabled": len(p.Nodes) == 0})) {
+				if len(p.Nodes) == 0 {
+					<option value="">{ ui.When(p.V.Connection != "", "keine Nodes geladen", "zuerst Verbindung wählen") }</option>
+				}
+				for _, n := range p.Nodes {
+					<option value={ n.Name }>{ n.label() }</option>
+				}
+			}
+		}
+		@ui.Field(ui.F{Label: "Container-Speicher", For: "f-rootfs", Field: "v.rootfs_storage", Required: true, Badge: loads("v.node,loadOptions")}) {
+			@ui.Select(pick("f-rootfs", "rootfs_storage", ui.A{"disabled": len(p.Options.RootFS) == 0})) {
+				if len(p.Options.RootFS) == 0 {
+					<option value="">–</option>
+				}
+				for _, s := range p.Options.RootFS {
+					<option value={ s.Name }>{ s.label() }</option>
+				}
+			}
+		}
+		@ui.Field(ui.F{Label: "Vorlagen-Speicher", For: "f-tstore", Field: "v.template_storage", Required: true}) {
+			@ui.Select(pick("f-tstore", "template_storage", ui.A{"disabled": len(p.Options.Templates) == 0})) {
+				if len(p.Options.Templates) == 0 {
+					<option value="">–</option>
+				}
+				for _, s := range p.Options.Templates {
+					<option value={ s.Name }>{ s.Name } ({ cmp.Or(s.Type, "?") })</option>
+				}
+			}
+		}
+		@ui.Field(ui.F{Label: "Debian-Vorlage", For: "f-tpl", Field: "v.template", Class: "sm:col-span-2", Help: "Paket " + p.product.Template + ". Fehlt die Vorlage, lädt PK95 ProxApps sie vor dem Anlegen herunter."}) {
+			@ui.Select(pick("f-tpl", "template", nil)) {
+				{{ found := p.templates() }}
+				<option value="">Automatisch (neueste vorhandene)</option>
+				if len(found.Local) > 0 {
+					<optgroup label={ "Auf " + p.V.TemplateStorage + " vorhanden" }>
+						for _, t := range found.Local {
+							<option value={ t.ID }>{ t.Name }{ ui.When(t.Size > 0, " ("+format.Bytes(t.Size)+")", "") }</option>
+						}
+					</optgroup>
+				}
+				if len(found.Download) > 0 {
+					<optgroup label="Von Proxmox herunterladen">
+						for _, t := range found.Download {
+							<option value={ fetched + t.Name }>Herunterladen: { t.Name }</option>
+						}
+					</optgroup>
+				}
+			}
+		}
+	</div>
+}
+
+templ identity(p *deploy) {
+	@ui.Section("Identität", false)
+	<div class={ twoColumns }>
+		@ui.TextField(ui.T{Model: "v.hostname", ID: "f-host", Label: "Hostname", Help: "Buchstaben, Ziffern und Bindestriche.", Required: true, Mono: true, Wait: "400ms", Attrs: ui.A{"autocomplete": "off", "spellcheck": "false"}})
+		@ui.Field(ui.F{Label: "VMID", For: "f-vmid", Field: "v.vmid", Required: true, Badge: checked(p.Checks.VMID, "v.vmid,check,suggestVmid,suggest,suggestIp"), Below: fromAddress(p.Pattern)}) {
+			<div class="mt-1 flex gap-2">
+				@ui.Input(ui.In{Field: "v.vmid", Class: "w-full min-w-0 font-mono", Attrs: ui.A{"id": "f-vmid", "type": "text", "wire:model.live.debounce.500ms": "v.vmid", "inputmode": "numeric", "autocomplete": "off"}})
+				@suggestion("suggestVmid", "Vorschlag", "Freie VMID vorschlagen (aus dem VMID-Muster des Profils oder dem Bereich in den Einstellungen)", p.V.Connection == "")
+			</div>
+		}
+	</div>
+}
+
+templ fromAddress(pattern string) {
+	if pattern != "" {
+		<span class="mt-1 block text-xs text-gray-500 dark:text-gray-400">Abgeleitet aus der IP (<span class="font-mono">{ pattern }</span>)</span>
+	}
+}
+
+templ suggestion(action, label, tip string, off bool) {
+	@ui.Button(ui.B{Type: "button", Color: "gray", Size: "feld", Attrs: ui.A{"wire:click": action, "wire:loading.attr": "disabled", "wire:target": action, "disabled": off, "data-tip": tip}}) {
+		@ui.Icon(ui.I{Name: "sparkles", Class: "h-4 w-4"})
+		{ label }
+	}
+}
+
+templ sizes(c *live.Ctx, p *deploy) {
+	@ui.Section("Ressourcen", false) {
+		if p.adapted() {
+			<button type="button" wire:click="resetResources" class="inline-flex items-center gap-1 text-sm normal-case text-cerulean-600 hover:text-cerulean-700 dark:text-cerulean-400">
+				@ui.Icon(ui.I{Name: "refresh", Class: "h-4 w-4"})
+				Auf Empfehlung zurücksetzen
+			</button>
+		}
+	}
+	<div class="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 lg:grid-cols-4">
+		for _, r := range resources {
+			{{
+				name, class := "v."+r.key, "w-full font-mono"
+				if r.unit != "" {
+					class += " pr-11"
+				}
+				if p.changed(r) && !c.Errors.Has(name) {
+					class += " border-amber-400! bg-amber-50! dark:border-amber-600! dark:bg-amber-900/20!"
+				}
+			}}
+			@ui.Field(ui.F{Label: r.label, For: "f-" + r.key, Field: name, Required: true, Below: recommended(p, r)}) {
+				<div class="relative mt-1">
+					@ui.Input(ui.In{Field: name, Class: class, Attrs: ui.A{"id": "f-" + r.key, "type": "number", "min": r.min, "wire:model.live.debounce.300ms": name}})
+					if r.unit != "" {
+						<span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-gray-500 dark:text-gray-400">{ r.unit }</span>
+					}
+				</div>
+			}
+		}
+	</div>
+}
+
+templ recommended(p *deploy, r resource) {
+	<span class={ "mt-1 text-xs", ui.When(p.changed(r), "text-amber-700 dark:text-amber-400", "text-gray-500 dark:text-gray-400") }>
+		Empfohlen: { string(cmp.Or(r.want(&p.product.Resources), "?")) } { r.unit }
+	</span>
+}
+
+templ network(p *deploy) {
+	@ui.Section("Netzwerk", false)
+	<div class={ twoColumns }>
+		{{ chosen := p.profile() }}
+		@ui.Field(ui.F{Label: "Netzwerkprofil", For: "f-profile", Class: "sm:col-span-2", Below: aboutProfile(p, chosen)}) {
+			@ui.Select(pick("f-profile", "profile_id", nil)) {
+				for _, n := range p.lists.Profiles {
+					<option value={ fmt.Sprint(n.ID) }>{ n.Name } – { n.CIDR }{ ui.When(n.VLAN != "", " · VLAN "+string(n.VLAN), "") }{ ui.When(n.Default, " (Standard)", "") }</option>
+				}
+				<option value="">Manuell</option>
+			}
+		}
+		<div class="grid grid-cols-2 gap-3 sm:col-span-2" role="radiogroup" aria-label="Adressierung">
+			@mode("Statische IP", "Feste Adresse – empfohlen für Dienste wie DNS.", "setNetMode('static')", p.V.static())
+			@mode("DHCP", "Adresse vom DHCP-Server; PK95 ProxApps wartet auf die Zuweisung.", "setNetMode('dhcp')", p.V.NetMode == "dhcp")
+		</div>
+		if p.V.static() {
+			@ui.Field(ui.F{Key: "ip", Class: "sm:col-span-2", Label: "IP-Adresse", For: "f-ip", Field: "v.ip", Required: true, Badge: checked(p.Checks.IP, "v.ip,check,suggestIp,suggest")}) {
+				<div class="mt-1 flex gap-2">
+					@ui.Input(ui.In{Field: "v.ip", Class: "w-full min-w-0 font-mono", Attrs: ui.A{"id": "f-ip", "type": "text", "wire:model.live.debounce.500ms": "v.ip", "placeholder": "192.0.2.53", "autocomplete": "off"}})
+					@suggestion("suggestIp", "Nächste freie IP", ui.When(chosen != nil, "Nächste freie Adresse aus dem Pool des Profils", "Nur mit Netzwerkprofil"), chosen == nil)
+				</div>
+			}
+			@ui.Field(ui.F{Key: "prefix", Label: "Präfix", For: "f-prefix", Field: "v.prefix", Required: true}) {
+				<div class="relative mt-1">
+					<span class="pointer-events-none absolute inset-y-0 left-3 flex items-center font-mono text-gray-500 dark:text-gray-400">/</span>
+					@ui.Input(ui.In{Field: "v.prefix", Class: "w-full pl-6 font-mono", Attrs: ui.A{"id": "f-prefix", "type": "number", "min": "1", "max": "32", "wire:model": "v.prefix"}})
+				</div>
+			}
+			@ui.Field(ui.F{Key: "gateway", Label: "Gateway", For: "f-gw", Field: "v.gateway"}) {
+				@ui.Input(ui.In{Field: "v.gateway", Class: "mt-1 w-full font-mono", Attrs: ui.A{"id": "f-gw", "type": "text", "wire:model.live.debounce.400ms": "v.gateway", "placeholder": "192.0.2.1"}})
+			}
+		}
+		@ui.Field(ui.F{Key: ui.When(len(p.Options.Bridges) > 0, "bridges", "bridge"), Label: "Bridge", For: "f-bridge", Field: "v.bridge", Required: true}) {
+			if len(p.Options.Bridges) > 0 {
+				@ui.Select(pick("f-bridge", "bridge", nil)) {
+					if !p.hasBridge() {
+						<option value={ p.V.Bridge }>{ p.V.Bridge } (nicht auf dem Node)</option>
+					}
+					for _, b := range p.Options.Bridges {
+						<option value={ b.Name }>{ b.label() }</option>
+					}
+				}
+			} else {
+				@ui.Input(ui.In{Field: "v.bridge", Class: "mt-1 w-full font-mono", Attrs: ui.A{"id": "f-bridge", "type": "text", "wire:model": "v.bridge", "placeholder": "vmbr0"}})
+			}
+		}
+		@ui.TextField(ui.T{Model: "v.vlan", ID: "f-vlan", Label: "VLAN", Help: "Leer = ohne Tag.", Type: "number", Mono: true, Wait: "400ms", Attrs: ui.A{"min": "1", "max": "4094", "placeholder": "–"}})
+		@mono("v.dns", "f-dns", "DNS-Server", "Durch Leerzeichen getrennt. Leer = vom Proxmox-Host.", "192.0.2.1 1.1.1.1", "", false)
+		@mono("v.searchdomain", "f-search", "Suchdomain", "", "lan.example.com", "", false)
+		<div class="sm:col-span-2">
+			@ui.Checkbox("Proxmox-Firewall für die Netzwerkkarte aktivieren", "", ui.A{"wire:model": "v.firewall"})
+		</div>
+	</div>
+}
+
+func (p *deploy) hasBridge() bool {
+	for _, b := range p.Options.Bridges {
+		if b.Name == p.V.Bridge {
+			return true
+		}
+	}
+	return false
+}
+
+templ aboutProfile(p *deploy, n *profile) {
+	if n != nil {
+		<span class="mt-1 block text-xs text-gray-500 dark:text-gray-400">
+			Bridge { n.Bridge }
+			if n.PoolStart != "" && n.PoolEnd != "" {
+				· IP-Pool { n.PoolStart } – { n.PoolEnd }
+			}
+			if n.Pattern != "" {
+				· VMID-Muster <span class="font-mono">{ n.Pattern }</span>
+			}
+		</span>
+	} else if len(p.lists.Profiles) == 0 {
+		<span class="mt-1 block text-xs text-gray-500 dark:text-gray-400">Noch kein Profil – <a href={ templ.URL("/settings/profiles/new") } class="text-cerulean-600 hover:underline">jetzt anlegen</a>, dann werden IPs und VMIDs vorgeschlagen.</span>
+	}
+}
+
+// setting is a field the app asks for.
+templ setting(q *parameter) {
+	{{ name, id := "v.params."+q.Key, "f-param_"+q.Key }}
+	if q.Type == "boolean" {
+		<div class="flex flex-col sm:col-span-2">
+			@ui.Checkbox(q.Label, q.Help, ui.A{"wire:model": name})
+			@ui.FieldError(name, "", false)
+		</div>
+	} else {
+		@ui.Field(ui.F{Label: q.Label, For: id, Field: name, Help: q.Help, Required: q.Required && !(q.Type == "password" && q.Generate)}) {
+			switch q.Type {
+				case "select":
+					@ui.Select(ui.In{Field: name, Class: "mt-1", Attrs: ui.A{"id": id, "wire:model": name}}) {
+						if !q.Required {
+							<option value="">–</option>
+						}
+						for _, o := range q.Options {
+							<option value={ string(o.Value) }>{ cmp.Or(o.Label, string(o.Value)) }</option>
+						}
+					}
+				case "password":
+					<div class="relative mt-1" x-data="{ show: false }">
+						@ui.Input(ui.In{Field: name, Class: "w-full pr-10 font-mono", Attrs: ui.A{"id": id, "type": "password", "x-bind:type": "show ? 'text' : 'password'", "data-secret": "params." + q.Key, "autocomplete": "new-password", "placeholder": ui.When(q.Generate, "leer = generieren", "")}})
+						<button type="button" x-on:click="show = !show" tabindex="-1" x-bind:aria-label="show ? 'Passwort verbergen' : 'Passwort anzeigen'" class="absolute inset-y-0 right-0 flex items-center px-3 text-gray-400 hover:text-cerulean-600 dark:text-gray-500 dark:hover:text-gray-300">
+							@ui.Icon(ui.I{Name: "eye", Class: "h-5 w-5", Attrs: ui.A{"x-show": "!show"}})
+							@ui.Icon(ui.I{Name: "eye-off", Class: "h-5 w-5", Attrs: ui.A{"x-show": "show", "x-cloak": true}})
+						</button>
+					</div>
+				default:
+					@ui.Input(ui.In{Field: name, Class: "mt-1 w-full", Attrs: limits(q, ui.A{"id": id, "type": ui.When(q.Type == "number", "number", "text"), "wire:model": name, "autocomplete": "off"})})
+			}
+		}
+	}
+}
+
+func limits(q *parameter, attrs ui.A) ui.A {
+	if q.Min != "" {
+		attrs["min"] = string(q.Min)
+	}
+	if q.Max != "" {
+		attrs["max"] = string(q.Max)
+	}
+	return attrs
+}
+
+templ advanced(p *deploy) {
+	<div x-data="{ open: $wire.entangle('showAdvanced') }" class="mt-6 border-t border-gray-100 pt-4 dark:border-gray-700">
+		<button type="button" x-on:click="open = ! open" :aria-expanded="open.toString()" class="group flex w-full items-center justify-between text-xs font-semibold uppercase tracking-wide text-gray-500 hover:text-cerulean-600 dark:text-gray-400">
+			<span>Erweitert</span>
+			@ui.Icon(ui.I{Name: "chevron-down", Class: "h-4 w-4 transition-transform", Attrs: ui.A{":class": "open && 'rotate-180'"}})
+		</button>
+		<div x-show="open" x-cloak x-transition.opacity class={ twoColumns }>
+			<div class="flex flex-col gap-1 sm:col-span-2">
+				@ui.Checkbox("Unprivilegierter Container", "Empfohlen. Root im Container ist auf dem Host kein Root.", ui.A{"wire:model": "v.unprivileged"})
+				@ui.Checkbox("Nesting erlauben", "Nötig für systemd-Dienste in neueren Debian-Versionen.", ui.A{"wire:model": "v.nesting"})
+				@ui.Checkbox("Beim Booten des Hosts starten", "", ui.A{"wire:model": "v.onboot"})
+				@ui.Checkbox("Pakete beim Einrichten aktualisieren (apt upgrade)", "", ui.A{"wire:model": "v.apt_upgrade"})
+				@ui.Checkbox("Container bei Fehlschlag automatisch entfernen", "Sonst bleibt er zur Fehlersuche bestehen.", ui.A{"wire:model": "v.destroy_on_failure"})
+			</div>
+			@ui.TextField(ui.T{Model: "v.tags", ID: "f-tags", Label: "Tags", Help: "Durch Semikolon getrennt. „pk95proxapps“ wird immer gesetzt.", Mono: true})
+			@ui.Field(ui.F{Label: "Root-Passwort", For: "f-rootpw", Field: "v.root_password", Help: "Leer lassen: Anmeldung nur per SSH-Schlüssel."}) {
+				@ui.Input(ui.In{Field: "v.root_password", Class: "mt-1 w-full", Attrs: ui.A{"id": "f-rootpw", "type": "password", "data-secret": "root_password", "autocomplete": "new-password"}})
+			}
+			@ui.TextArea(ui.T{Model: "v.ssh_keys", ID: "f-keys", Label: "Zusätzliche SSH-Schlüssel", Class: "sm:col-span-2", Help: "Ein öffentlicher Schlüssel pro Zeile (für root).", Attrs: ui.A{"placeholder": "ssh-ed25519 AAAA… user@host"}}, 3)
+			if key := p.lists.PublicKey; key != "" {
+				<div class={ "sm:col-span-2", keyBox }>
+					<div class="mb-1 flex items-center justify-between gap-2 text-xs text-gray-500 dark:text-gray-400">
+						<span>Deployer-Schlüssel (wird immer hinterlegt, damit PK95 ProxApps einrichten kann)</span>
+						@ui.CopyOnly(key)
+					</div>
+					@publicKey(key)
+				</div>
+			}
+		</div>
+	</div>
+}
+
+// ---- beside the form ---------------------------------------------------------------------------
+templ about(p *deploy) {
+	{{ a := &p.product }}
+	@ui.Panel(ui.P{}) {
+		<div class="flex items-start gap-3">
+			@appIcon(a.ID, a.HasIcon, "h-12 w-12 p-1.5")
+			<div class="min-w-0">
+				<div class="text-lg font-CoconPro text-gray-900 dark:text-gray-100">{ a.Name }</div>
+				<div class="text-xs text-gray-500 dark:text-gray-400">Version { a.Version } · { a.Template }</div>
+			</div>
+		</div>
+		<p class="mt-3 whitespace-pre-line text-sm leading-relaxed text-gray-600 dark:text-gray-300">{ strings.TrimSpace(cmp.Or(a.Description, a.Summary)) }</p>
+		if ports := p.ports(); len(ports) > 0 {
+			<div class={ "mt-4 mb-1.5", heading }>Ports</div>
+			<table class="w-full text-sm">
+				for _, o := range ports {
+					<tr class="border-b border-gray-100 last:border-0 dark:border-gray-700/50">
+						<td class="py-1 pr-4 font-mono text-gray-900 dark:text-gray-100">{ string(o.Port) }<span class={ softText }>/{ o.Proto }</span></td>
+						<td class={ "py-1", softText }>{ o.Label }</td>
+					</tr>
+				}
+			</table>
+		}
+		if a.Website != "" || a.Source != "" {
+			<div class="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+				if a.Website != "" {
+					@outside(a.Website, "globe", "Website")
+				}
+				if a.Source != "" {
+					@outside(a.Source, "external", "Quellcode")
+				}
+			</div>
+		}
+	}
+}
+
+templ outside(href, icon, label string) {
+	<a href={ templ.URL(href) } target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-cerulean-600 hover:text-cerulean-700 hover:underline dark:text-cerulean-400">
+		@ui.Icon(ui.I{Name: icon, Class: "h-4 w-4"})
+		{ label }
+	</a>
+}
+
+templ summary(p *deploy) {
+	{{
+		v, to := &p.V, ""
+		if c := p.connection(); c != nil {
+			to = c.Name
+			if v.Node != "" {
+				to += " / " + v.Node
+			}
+		}
+	}}
+	@ui.Panel(ui.P{}) {
+		<div class={ "mb-1.5", heading }>Zusammenfassung</div>
+		<table class="w-full text-sm">
+			@ui.KV("Ziel", to, false) {
+				@ui.Dash()
+			}
+			@ui.KV("Container", "", true) {
+				if v.VMID != "" || v.Hostname != "" {
+					CT { cmp.Or(string(v.VMID), "?") } · { cmp.Or(v.Hostname, "?") }
+				} else {
+					@ui.Dash()
+				}
+			}
+			@ui.KV("Netzwerk", "", true) {
+				if v.static() {
+					{ cmp.Or(v.IP, "?") }/{ string(v.Prefix) }
+				} else {
+					DHCP
+				}
+				<span class="block text-xs text-gray-500 dark:text-gray-400">{ v.Bridge }{ ui.When(v.VLAN != "", " · VLAN "+string(v.VLAN), "") }{ ui.When(v.static() && v.Gateway != "", " · GW "+v.Gateway, "") }</span>
+			}
+			@ui.KV("Ressourcen", "", false) {
+				{ string(v.Cores) } { ui.When(v.Cores == "1", "Kern", "Kerne") } · { string(v.Memory) } MB · { string(v.Disk) } GB
+				if p.adapted() {
+					<span class="ml-1 inline-flex items-center rounded bg-amber-100 px-1.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-amber-900 dark:bg-amber-900 dark:text-amber-100">angepasst</span>
+				}
+			}
+			@ui.KV("Speicher", v.RootFS, true) {
+				@ui.Dash()
+			}
+			@ui.KV("Vorlage", p.templateLabel(), false)
+		</table>
+		<p class="mt-3 text-xs text-gray-500 dark:text-gray-400">
+			PK95 ProxApps legt einen neuen Container mit dem Tag <span class="font-mono">pk95proxapps</span> an und verändert keine bestehenden Gäste.
+		</p>
+	}
+}

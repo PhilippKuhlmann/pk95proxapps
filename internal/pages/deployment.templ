@@ -1,0 +1,449 @@
+package pages
+
+import (
+	"cmp"
+	"fmt"
+	"pk95proxapps/internal/format"
+	"pk95proxapps/internal/live"
+	"pk95proxapps/internal/ui"
+	"strings"
+)
+
+templ singleView(c *live.Ctx, p *single) {
+	{{ d := &p.d }}
+	<div>
+		if p.polls() {
+			<div wire:poll.1500ms="refreshLive" wire:key="poll"></div>
+		}
+		@ui.Header(ui.H{Title: d.Hostname, Back: "/deployments", BackLabel: "Deployments", Badge: ui.Pill(d.Status, ""), Sub: singleFacts(d), Actions: singleActions(p)})
+		@steps(d.Steps, "m-3 sm:grid-cols-4 xl:grid-cols-8", "Fortschritt")
+		if removal := p.removal(); len(removal) > 0 {
+			<div class={ "mx-3 mt-1", heading }>Container entfernen</div>
+			@steps(removal, "m-3 mt-2 sm:grid-cols-5", "Fortschritt beim Entfernen")
+			if d.Result.RemovalError != "" && d.Status != "removing" {
+				@trouble("Entfernen fehlgeschlagen", d.Result.RemovalError, false)
+			}
+		}
+		if (d.Status == "failed" || d.Status == "cancelled") && d.Error != "" {
+			@trouble(ui.When(d.Status == "cancelled", "Ausrollen abgebrochen", "Ausrollen fehlgeschlagen"), d.Error, d.Result.ContainerRemoved)
+		} else if d.Result.ContainerRemoved {
+			<div class="m-3 text-sm text-gray-600 dark:text-gray-400">Container wurde auf Proxmox entfernt.</div>
+		}
+		<div wire:key="columns" class="m-3 grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_24rem]">
+			<div class="flex min-w-0 flex-col gap-3">
+				if d.Status == "success" {
+					@ready(p)
+				}
+				@console(p.lines)
+			</div>
+			<div class="flex min-w-0 flex-col gap-3">
+				if d.CanManage {
+					@c.Child("container-status", fmt.Sprintf("ct-%d-%s", d.ID, d.Status), live.Params{"deploymentId": d.ID})
+				}
+				if d.Managed {
+					@singleUpdates(p)
+				}
+				@container(p)
+				if given := p.given(); len(given) > 0 {
+					@ui.Panel(ui.P{Attrs: ui.A{"wire:key": "params"}}) {
+						<div class={ "mb-1.5", heading }>App-Einstellungen</div>
+						<table class="w-full text-sm">
+							for _, g := range given {
+								@ui.KV(g[0], g[1], true) {
+									@ui.Dash()
+								}
+							}
+						</table>
+					}
+				}
+			</div>
+		</div>
+	</div>
+}
+
+templ singleFacts(d *details) {
+	{ d.AppName } · <span class="font-mono">CT { fmt.Sprint(d.VMID) }</span> auf { d.Node }
+	if d.Connection != nil {
+		· { d.Connection.Name }
+	}
+	· gestartet { when(d.Created) }
+	if d.Finished != 0 {
+		· beendet { when(d.Finished) }
+	}
+}
+
+templ trouble(title, reason string, removed bool) {
+	<div class="m-3 rounded-lg border border-red-200 bg-red-50 p-4 dark:border-red-900 dark:bg-red-900/20" role="alert">
+		<div class="text-sm font-medium text-red-800 dark:text-red-300">{ title }</div>
+		<div class="mt-1 text-sm text-red-700/90 wrap-anywhere dark:text-red-400/90">{ reason }</div>
+		if removed {
+			<div class="mt-2 text-sm text-red-700/90 dark:text-red-400/90">Container wurde automatisch entfernt.</div>
+		}
+	</div>
+}
+
+func press(title, icon, action string) ui.IB {
+	return ui.IB{Title: title, Icon: icon, Big: true, Attrs: ui.A{"wire:click": "action('" + action + "')", "wire:loading.attr": "disabled", "wire:target": "action"}}
+}
+
+templ singleActions(p *single) {
+	{{ d := &p.d }}
+	if d.Active {
+		if d.CancelRequested {
+			<span class="text-sm text-amber-700 dark:text-amber-400">Abbruch angefordert …</span>
+		} else if d.Status != "removing" {
+			@ui.Button(ui.B{Type: "button", Color: "gray", Attrs: ui.Ask(ui.Q{Title: "Ausrollen abbrechen?", Text: "Der laufende Schritt wird beendet. Ein bereits angelegter Container bleibt bestehen, außer „bei Fehlschlag entfernen“ ist aktiv.", Button: "Abbrechen", OK: "$wire.cancel()"})}) {
+				@ui.Icon(ui.I{Name: "x", Class: "h-4 w-4", Stroke: "2"})
+				Abbrechen
+			}
+		}
+	} else {
+		if d.Running != "" {
+			<span class="text-sm text-cerulean-600 dark:text-cerulean-400" role="status">Container { actionsRunning[d.Running] } …</span>
+		} else if d.CanManage {
+			<div class="flex items-center gap-1.5">
+				@ui.IconButton(press("Starten", "play", "start"))
+				@ui.IconButton(press("Herunterfahren", "power", "shutdown"))
+				@ui.IconButton(press("Neustarten", "refresh", "reboot"))
+				@ui.IconButton(ui.IB{Title: "Stoppen (hart)", Icon: "stop", Tone: "red", Big: true, Attrs: ui.With(ui.A{"wire:loading.attr": "disabled", "wire:target": "action"},
+					ui.Ask(ui.Q{Title: "Container hart stoppen?", Text: "Entspricht dem Ziehen des Netzsteckers. Lieber „Herunterfahren“, wenn möglich.", Button: "Stoppen", OK: "$wire.action('stop')"}))})
+			</div>
+			<span wire:loading wire:target="action,destroyContainer" class="text-xs text-cerulean-600 dark:text-cerulean-400">wird ausgeführt …</span>
+		}
+		if p.product != nil {
+			@ui.LinkButton(deployURL(d.AppID)+fmt.Sprint("?from=", d.ID), ui.B{Color: "gray"}) {
+				@ui.Icon(ui.I{Name: "refresh", Class: "h-4 w-4"})
+				Erneut ausrollen
+			}
+		}
+		if d.CanManage && d.Running == "" {
+			@ui.Button(ui.B{Type: "button", Color: "red", Attrs: ui.Ask(ui.Q{Title: fmt.Sprintf("Container %d (%s) entfernen?", d.VMID, d.Hostname), Text: "Der Container wird auf Proxmox gestoppt und samt Disks unwiderruflich gelöscht. PK95 ProxApps prüft vorher Tag und Hostname.",
+				Button: "Container entfernen", OK: "$wire.destroyContainer()"})}) {
+				@ui.Icon(ui.I{Name: "trash", Class: "h-4 w-4"})
+				Container entfernen
+			}
+		}
+		@ui.IconButton(ui.IB{Title: "Eintrag löschen", Icon: "x", Tone: "red", Big: true, Attrs: ui.Ask(ui.Q{Title: "Eintrag löschen?", Text: "Nur der Eintrag und das Protokoll in PK95 ProxApps werden gelöscht – der Container selbst bleibt unberührt.",
+			Button: "Eintrag löschen", OK: "$wire.deleteEntry()"})})
+	}
+}
+
+const pair = "inline-flex flex-wrap items-center gap-2"
+
+// ready is how to reach the app once it runs.
+templ ready(p *single) {
+	{{ d := &p.d }}
+	@ui.Panel(ui.P{Class: "border-green-300! dark:border-green-800!", Attrs: ui.A{"wire:key": "ready"}}) {
+		<div class="flex items-start gap-3">
+			<span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-green-100 text-green-600 dark:bg-green-900 dark:text-green-300">
+				@ui.Icon(ui.I{Name: "check", Class: "h-5 w-5", Stroke: "2.4"})
+			</span>
+			<div class="min-w-0 flex-1">
+				<div class="text-lg font-CoconPro text-gray-900 dark:text-gray-100">{ d.AppName } ist bereit</div>
+				if d.Result.URL != "" {
+					<a href={ templ.URL(d.Result.URL) } target="_blank" rel="noopener noreferrer" class="mt-1 inline-flex items-center gap-1.5 font-mono text-sm text-cerulean-600 hover:text-cerulean-700 hover:underline dark:text-cerulean-400">
+						{ d.Result.URL }
+						@ui.Icon(ui.I{Name: "external", Class: "h-4 w-4"})
+					</a>
+				}
+			</div>
+		</div>
+		<table class="mt-4 w-full text-sm">
+			if d.Result.URL != "" {
+				@ui.KV("Adresse", "", false) {
+					@ui.Copy(d.Result.URL, "", "font-mono text-[13px]")
+				}
+			}
+			if d.Result.User != "" {
+				@ui.KV("Benutzer", "", false) {
+					@ui.Copy(d.Result.User, "", "font-mono text-[13px]")
+				}
+			}
+			if d.Secrets.Password {
+				@ui.KV("Passwort", "", false) {
+					<span class={ pair }>
+						@secret(p.ShowSecrets, p.secrets.Password)
+						@reveal(p.ShowSecrets)
+					</span>
+				}
+			}
+			if d.Secrets.Root {
+				@ui.KV("Root-Passwort", "", false) {
+					<span class={ pair }>
+						@secret(p.ShowSecrets, p.secrets.Root)
+						if !p.ShowSecrets || !d.Secrets.Password {
+							@reveal(p.ShowSecrets)
+						}
+					</span>
+				}
+			}
+			@ui.KV("SSH", "", true) {
+				@ui.Copy("ssh root@"+cmp.Or(d.IP, d.Hostname), "", "")
+			}
+		</table>
+		if notes := strings.TrimSpace(d.Result.Notes); notes != "" {
+			<div class="mt-4 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm leading-relaxed whitespace-pre-line text-gray-700 dark:border-gray-600 dark:bg-gray-900/40 dark:text-gray-300">{ notes }</div>
+		}
+	}
+}
+
+templ secret(revealed bool, value string) {
+	if revealed {
+		@ui.Copy(value, "", "font-mono text-[13px]")
+	} else {
+		<span class="font-mono tracking-widest text-gray-500">••••••••••</span>
+	}
+}
+
+templ reveal(revealed bool) {
+	<button type="button" wire:click="toggleReveal" class={ "inline-flex items-center gap-1 text-sm", link }>
+		@ui.Icon(ui.I{Name: ui.When(revealed, "eye-off", "eye"), Class: "h-4 w-4"})
+		{ ui.When(revealed, "Verbergen", "Anzeigen") }
+	</button>
+}
+
+// console is the log. The script adds the new lines, so the page leaves it alone when it renders again. Its key and
+// that of the columns around it let the browser find it when sections above come and go: else it starts empty.
+templ console(lines []logLine) {
+	<div wire:ignore wire:key="log" x-data={ "deploymentLog(" + ui.JS(lines) + ")" } x-on:log-lines.window="append($event.detail.lines)" class="overflow-hidden rounded-xl border border-gray-800 shadow-xs">
+		<div class="flex items-center justify-between gap-3 bg-gray-900 px-4 py-2 text-xs text-gray-400">
+			<span class="inline-flex items-center gap-2 font-semibold uppercase tracking-wide">
+				@ui.Icon(ui.I{Name: "terminal", Class: "h-4 w-4"})
+				Protokoll
+			</span>
+			<button type="button" x-show="!autoscroll" x-cloak x-on:click="autoscroll = true; scrollDown()" class="rounded px-2 py-0.5 text-cerulean-300 hover:bg-gray-800">Automatisch scrollen ↓</button>
+		</div>
+		<div x-ref="console" x-on:scroll.passive="onScroll()" class="log-console bg-gray-950 font-mono text-xs max-h-[32rem] min-h-48 overflow-auto px-4 py-3 leading-relaxed">
+			<template x-for="l in lines" :key="l.id">
+				<div class="flex gap-3" :class="lineClass(l)">
+					<span class="shrink-0 select-none text-gray-600" x-text="l.time"></span>
+					<span class="min-w-0 whitespace-pre-wrap wrap-anywhere" x-text="l.message"></span>
+				</div>
+			</template>
+			<div x-show="!lines.length" class="text-gray-500">Noch keine Ausgabe.</div>
+		</div>
+	</div>
+}
+
+// container is what was asked for when it was rolled out.
+templ container(p *single) {
+	{{
+		d, s := &p.d, &p.d.Spec
+		or := func(v text) string { return string(cmp.Or(v, "?")) }
+	}}
+	@ui.Panel(ui.P{Attrs: ui.A{"wire:key": "container"}}) {
+		<div class={ "mb-1.5", heading }>Container</div>
+		<table class="w-full text-sm">
+			@ui.KV("Node", d.Node, false) {
+				@ui.Dash()
+			}
+			@ui.KV("VMID", fmt.Sprint(d.VMID), true)
+			@ui.KV("Hostname", d.Hostname, true)
+			@ui.KV("IP", "", true) {
+				if d.IP != "" {
+					@ui.Copy(d.IP, "", "")
+					if s.Net.Mode == "static" && s.Net.Prefix != "" {
+						{ " /" + string(s.Net.Prefix) }
+					}
+				} else if s.Net.Mode == "dhcp" {
+					DHCP
+				} else {
+					@ui.Dash()
+				}
+			}
+			@ui.KV("Ressourcen", or(s.Cores)+" Kern(e) · "+or(s.Memory)+" MB RAM · "+or(s.Swap)+" MB Swap · "+or(s.Disk)+" GB", false)
+			@ui.KV("Speicher", s.RootFS, true) {
+				@ui.Dash()
+			}
+			@ui.KV("Netzwerk", "", false) {
+				{ cmp.Or(s.Net.Bridge, "?") }
+				if s.Net.VLAN != "" && s.Net.VLAN != "0" {
+					· VLAN { string(s.Net.VLAN) }
+				}
+				if s.Net.Gateway != "" {
+					· GW { s.Net.Gateway }
+				}
+				if s.Net.Firewall {
+					· Firewall
+				}
+				if s.Net.DNS != "" || s.Net.SearchDomain != "" {
+					<span class="block text-xs text-gray-500 dark:text-gray-400">
+						DNS { cmp.Or(s.Net.DNS, "–") }
+						if s.Net.SearchDomain != "" {
+							· { s.Net.SearchDomain }
+						}
+					</span>
+				}
+			}
+			@ui.KV("Vorlage", cmp.Or(s.Template, "automatisch"), true)
+			@ui.KV("Optionen", s.options(), false)
+			@ui.KV("Tags", s.Tags, true) {
+				@ui.Dash()
+			}
+		</table>
+	}
+}
+
+// updateOne asks before a container is updated.
+func updateOne(hostname, call string) ui.A {
+	return ui.Ask(ui.Q{Title: hostname + " aktualisieren?", Text: "Vorher wird ein Snapshot angelegt (falls aktiviert). Debian-Pakete und App werden aktualisiert und danach geprüft.", Button: "Aktualisieren", Blue: true, OK: "$wire." + call})
+}
+
+templ singleUpdates(p *single) {
+	{{ d := &p.d }}
+	@ui.Panel(ui.P{Attrs: ui.A{"wire:key": "updates"}}) {
+		<div class="flex items-center justify-between gap-2">
+			<div class={ heading }>Updates</div>
+			<div class="flex items-center gap-2">
+				@ui.IconButton(ui.IB{Title: "Auf Updates prüfen", Icon: "refresh", Big: true, Attrs: ui.A{"wire:click": "checkUpdates"}})
+				if d.RollingBack {
+					<span class="text-xs text-cerulean-600 dark:text-cerulean-400" role="status">wird zurückgerollt …</span>
+				} else if !d.UpdateActive {
+					@ui.Button(ui.B{Type: "button", Size: "sm", Color: ui.When(d.HasUpdates, "", "gray"), Label: "Aktualisieren", Attrs: updateOne(d.Hostname, "startUpdate()")})
+				}
+			</div>
+		</div>
+		<table class="mt-2 w-full text-sm">
+			@ui.KV("App-Version", cmp.Or(d.Version, "—"), true)
+			@ui.KV("Neueste Version", "", true) {
+				if d.Latest != "" {
+					{ d.Latest }
+					if d.AppUpdate {
+						<span class="ml-1 rounded bg-cerulean-100 px-1.5 py-0.5 text-[11px] font-semibold text-cerulean-800 dark:bg-cerulean-900 dark:text-cerulean-200">Update</span>
+					}
+				} else {
+					@ui.Dash()
+				}
+			}
+			if d.OSUpdates == nil {
+				@ui.KV("Debian-Pakete", "—", false)
+			} else if *d.OSUpdates > 0 {
+				@ui.KV("Debian-Pakete", fmt.Sprint(*d.OSUpdates)+" ausstehend", false)
+			} else {
+				@ui.KV("Debian-Pakete", "aktuell", false)
+			}
+			@ui.KV("Geprüft", ui.When(d.Checked == 0, "nie", when(d.Checked)), true)
+		</table>
+		if d.CheckError != "" {
+			<div class="mt-2 text-xs text-red-600 wrap-anywhere dark:text-red-400">{ d.CheckError }</div>
+		}
+		if len(d.Runs) > 0 {
+			<div class={ "mt-4 mb-1.5", heading }>Verlauf</div>
+			<ul class="divide-y divide-gray-100 dark:divide-gray-700">
+				for _, r := range d.Runs {
+					@pastRun(p, &r)
+				}
+			</ul>
+		}
+	}
+}
+
+templ pastRun(p *single, r *run) {
+	<li wire:key={ fmt.Sprint("run-", r.ID) } class="py-2">
+		<div class="flex items-center justify-between gap-2">
+			@runPill(r)
+			<span class="font-mono text-xs text-gray-500 dark:text-gray-400">{ when(r.ended()) }</span>
+		</div>
+		<div class="mt-1 text-xs text-gray-600 dark:text-gray-300">
+			if r.Active {
+				{ r.StepLabel } …
+			} else {
+				if r.From != "" || r.To != "" {
+					<span class="font-mono">{ cmp.Or(r.From, "?") } → { cmp.Or(r.To, "?") }</span> ·
+				}
+				if r.OSPackages != nil {
+					{ fmt.Sprint(*r.OSPackages) } Paket(e)
+				}
+				if r.Trigger == "schedule" {
+					· automatisch
+				}
+			}
+		</div>
+		if r.Error != "" {
+			<div class="mt-1 text-xs text-red-600 wrap-anywhere dark:text-red-400">{ r.Error }</div>
+		}
+		if r.Snapshot != "" && r.SnapshotExists && !r.Active && !p.d.UpdateActive {
+			<div class="mt-1 flex items-center justify-between gap-2">
+				<span class="font-mono text-[11px] text-gray-500 dark:text-gray-400">{ r.Snapshot }</span>
+				<button
+					type="button"
+					class={ "text-xs", link }
+					{ ui.Ask(ui.Q{Title: fmt.Sprintf("Auf Stand vor Update #%d zurückrollen?", r.ID), Text: "Der Container wird auf den Snapshot " + r.Snapshot + " zurückgesetzt und neu gestartet. Alle Änderungen seitdem gehen verloren.",
+					Button: "Zurückrollen", OK: fmt.Sprintf("$wire.rollback(%d)", r.ID)})... }
+				>
+					Zurückrollen
+				</button>
+			</div>
+		}
+	</li>
+}
+
+// ---- live state --------------------------------------------------------------------------------
+templ statusWaits() {
+	<div class="rounded-xl border border-gray-200 bg-white p-5 shadow-xs dark:border-gray-700 dark:bg-gray-800">
+		<div class={ "mb-1.5", heading }>Live-Status</div>
+		<div class="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+			<span class="h-2.5 w-2.5 rounded-full bg-gray-300 animate-pulse dark:bg-gray-600"></span>wird abgefragt …
+		</div>
+	</div>
+}
+
+func statusTone(status string) string {
+	switch status {
+	case "running":
+		return "bg-emerald-500"
+	case "stopped":
+		return "bg-gray-400"
+	}
+	return "bg-amber-500"
+}
+
+func statusWord(status string) string {
+	switch status {
+	case "running":
+		return "läuft"
+	case "stopped":
+		return "gestoppt"
+	}
+	return status
+}
+
+templ statusView(s *state) {
+	<div class="rounded-xl border border-gray-200 bg-white p-5 shadow-xs dark:border-gray-700 dark:bg-gray-800">
+		<div class="mb-1.5 flex items-center justify-between gap-2">
+			<span class={ heading }>Live-Status</span>
+			<button type="button" wire:click="$refresh" data-tip="Aktualisieren" aria-label="Aktualisieren" class="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-cerulean-600 dark:hover:bg-gray-700">
+				@ui.Icon(ui.I{Name: "refresh", Class: "h-4 w-4", Attrs: ui.A{"wire:loading.class": "animate-spin"}})
+			</button>
+		</div>
+		if s.Status == "" {
+			<div class="text-sm text-gray-500 dark:text-gray-400">—</div>
+		} else {
+			<div class="flex items-center gap-2 text-sm">
+				<span class={ "h-2.5 w-2.5 shrink-0 rounded-full", statusTone(s.Status) }></span>
+				<span class="font-medium text-gray-900 dark:text-gray-100">{ statusWord(s.Status) }</span>
+				if s.Status == "running" && s.Uptime != nil {
+					<span class="text-xs text-gray-500 dark:text-gray-400">seit { format.Uptime(*s.Uptime) }</span>
+				}
+			</div>
+			if s.Error != "" {
+				<div class="mt-1 text-xs text-amber-700 wrap-anywhere dark:text-amber-400">{ s.Error }</div>
+			} else if s.Status == "running" {
+				<div class="mt-3 flex flex-col gap-1.5">
+					@usageBar("CPU", share(s.CPU, 1))
+					if s.MaxMem != nil {
+						@usageBar("RAM", share(s.Mem, *s.MaxMem))
+					} else {
+						@usageBar("RAM", nil)
+					}
+				</div>
+				<div class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+					{ volume(s.Mem) } von { volume(s.MaxMem) }
+					if s.CPUs != nil {
+						· { fmt.Sprint(*s.CPUs) } vCPU
+					}
+				</div>
+			}
+		}
+	</div>
+}
