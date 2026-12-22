@@ -2,9 +2,14 @@ package engine
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -16,6 +21,8 @@ import (
 	"pk95proxapps/internal/pvetest"
 	"pk95proxapps/internal/remote"
 	"pk95proxapps/internal/store"
+
+	"golang.org/x/crypto/ssh"
 )
 
 // Host keys as Proxmox prints them when it creates a container.
@@ -801,6 +808,78 @@ func TestUpdateKeepsWorkingWhenTidyingUpFails(t *testing.T) {
 	}
 }
 
+// An update whose time is up halfway goes back to its snapshot, when the settings say so.
+func TestAnUpdateThatEndsHalfwayGoesBack(t *testing.T) {
+	v := setup(t)
+	d, _ := v.managed()
+	given := func(step string) *store.Run {
+		t.Helper()
+		r := pvetest.Run(t, v.Store, d.ID, store.Fields{"status": store.Running, "step": step, "snapshot": "pk95proxapps_upd_" + step, "snapshot_exists": true})
+		v.updateGivenUp(ctx, jobs.Job{Args: doc.Doc{"updateRunId": r.ID}}, errors.New("Zeitüberschreitung"))
+		return v.reloadRun(r)
+	}
+	r := given("u_app")
+	q := v.queued("RollbackUpdate")
+	if r.Status != store.Failed || r.Error != "Update abgebrochen: Zeitüberschreitung." || len(q) != 1 || q[0].Int("updateRunId") != int(r.ID) {
+		t.Fatal(r.Status, r.Error, q)
+	}
+	v.wantLines(d, "Automatischer Rollback auf pk95proxapps_upd_u_app eingeplant.")
+	v.pve.Task("POST /nodes/pve1/lxc/2053/snapshot/pk95proxapps_upd_u_app/rollback", "UPID:pve1:back", "OK")
+	if err := v.rollbackJob(ctx, jobs.Job{Args: q[0]}); err != nil {
+		t.Fatal(err)
+	}
+	if r = v.reloadRun(r); r.Status != store.RolledBack {
+		t.Error(r.Status)
+	}
+	v.wantLines(d, "Auf den Stand vor Update #"+fmt.Sprint(r.ID)+" zurückgerollt (pk95proxapps_upd_u_app).")
+	if _, err := v.Store.DB.Exec(`DELETE FROM jobs`); err != nil {
+		t.Fatal(err)
+	}
+
+	// the update had worked already, or had not touched anything yet: it stays
+	for _, step := range []string{"u_cleanup", "u_check"} {
+		if r := given(step); r.Status != store.Failed || len(v.queued("RollbackUpdate")) != 0 {
+			t.Error(step, r.Status, v.queued("RollbackUpdate"))
+		}
+	}
+	// the settings do not want it
+	v.set(func(s *store.Settings) { s.AutoRollback = false }, "auto_rollback")
+	if given("u_os"); len(v.queued("RollbackUpdate")) != 0 {
+		t.Error(v.queued("RollbackUpdate"))
+	}
+}
+
+// Proxmox cannot take a snapshot of a container with a folder of the host in it: the update says so and
+// does not begin.
+func TestUpdateOfAContainerWithAHostFolder(t *testing.T) {
+	v := setup(t)
+	d, m := v.managed()
+	v.pve.Set("GET /nodes/pve1/lxc/2053/config", pvetest.M{"hostname": "adguard", "tags": Tag + ";" + deploymentTag(d.ID),
+		"rootfs": "local-lvm:vm-2053-disk-0,size=4G", "mp1": "/dev/sdb1,mp=/backup", "mp0": "/mnt/media,mp=/srv/media",
+		"mp2": "local-lvm:vm-2053-disk-1,mp=/data,size=8G"})
+	r := v.runUpdate(d)
+	if r.Status != store.Failed || len(v.pve.Calls("POST ")) != 0 || len(m.scripts) != 0 ||
+		r.Error != "Proxmox kann von Container 2053 keinen Snapshot anlegen, weil Ordner direkt vom Proxmox-Host eingehängt sind "+
+			"(mp0: /mnt/media, mp1: /dev/sdb1). Das Update wurde deshalb nicht begonnen, der Container ist unverändert. Ohne Snapshot "+
+			"aktualisiert PK95 ProxApps, wenn „Snapshot vor Updates“ in den Einstellungen abgeschaltet ist – bei einem Fehler gibt es dann aber kein Zurückrollen." {
+		t.Error(r.Status, r.Error, m.scripts)
+	}
+	// without the snapshot it runs
+	v.set(func(s *store.Settings) { s.SnapshotBeforeUpdate = false }, "snapshot_before_update")
+	if r = v.runUpdate(d); r.Status != store.Success {
+		t.Error(r.Status, r.Error)
+	}
+
+	// a storage without snapshots: said in German as well
+	v = setup(t)
+	d, _ = v.managed()
+	v.pve.Task("POST /nodes/pve1/lxc/2053/snapshot", "UPID:pve1:snap", "snapshot feature is not available")
+	if r = v.runUpdate(d); r.Status != store.Failed ||
+		r.Error != "Snapshot fehlgeschlagen: Ein Speicher von Container 2053 kann keine Snapshots (snapshot feature is not available). Das Update wurde nicht begonnen." {
+		t.Error(r.Error)
+	}
+}
+
 func TestUpdateWithoutSnapshot(t *testing.T) {
 	v := setup(t)
 	d, m := v.managed()
@@ -883,7 +962,7 @@ func TestRollbackJob(t *testing.T) {
 	if now.Status != store.RolledBack || !now.FinishedAt.Equal(r.FinishedAt.Time) || v.reload(d).CheckedAt.IsZero() {
 		t.Error(now.Status, now.FinishedAt)
 	}
-	v.wantLines(d, "Manuell auf den Stand vor Update #1 zurückgerollt ("+name+").")
+	v.wantLines(d, "Auf den Stand vor Update #1 zurückgerollt ("+name+").")
 
 	// never a container of somebody else
 	v.pve.Set("GET /nodes/pve1/lxc/2053/config", pvetest.M{"hostname": "other"})
@@ -894,6 +973,125 @@ func TestRollbackJob(t *testing.T) {
 }
 
 // ---- versions --------------------------------------------------------------------------------
+
+// A container with DHCP may have another address than when it was rolled out: ProxApps follows it.
+func TestTheAddressFollowsDHCP(t *testing.T) {
+	v := setup(t)
+	d, m := v.managed()
+	v.pve.Set("GET /nodes/pve1/lxc/2053/interfaces", []pvetest.M{{"name": "lo", "inet": "127.0.0.1/8"}, {"name": "eth0", "inet": "192.0.2.77/24"}})
+	if err := v.lookForUpdates(ctx, d); err != nil {
+		t.Fatal(err)
+	}
+	if d = v.reload(d); d.IP != "192.0.2.53" || len(v.pve.Calls("GET /nodes/pve1/lxc/2053/interfaces")) != 0 {
+		t.Error("feste Adresse geändert:", d.IP)
+	}
+
+	d = v.change(d, store.Fields{"spec": d.Spec.With(doc.Doc{"net": doc.Doc{"mode": "dhcp"}})})
+	if err := v.lookForUpdates(ctx, d); err != nil {
+		t.Fatal(err)
+	}
+	if d = v.reload(d); d.IP != "192.0.2.77" || d.Result.Str("url") != "http://192.0.2.77:80/" || m.targets[len(m.targets)-1].Address != "192.0.2.77:22" {
+		t.Error(d.IP, d.Result.Str("url"), m.targets)
+	}
+	v.wantLines(d, "Neue DHCP-Adresse von Container 2053: 192.0.2.77 (vorher 192.0.2.53).")
+
+	// no answer: the known address stays
+	v.pve.Set("GET /nodes/pve1/lxc/2053/interfaces", pvetest.Answer{Status: 500, Body: `{"data":null}`})
+	if err := v.lookForUpdates(ctx, d); err != nil || v.reload(d).IP != "192.0.2.77" {
+		t.Error(err)
+	}
+}
+
+// After a new deployer key, ProxApps still signs in with the old one and gives every container the new one.
+// When all have it, the old one goes.
+func TestANewKeyReachesTheContainers(t *testing.T) {
+	v := setup(t)
+	d, m := v.managed()
+	first, err := v.Key.Signer()
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := v.deployment(2054, pvetest.Finished()) // a container not reached yet
+	if err := v.Key.Regenerate(); err != nil {
+		t.Fatal(err)
+	}
+	now, _ := v.Key.Signer()
+	if err := v.lookForUpdates(ctx, d); err != nil {
+		t.Fatal(err)
+	}
+	last := m.targets[len(m.targets)-1]
+	if last.Signer == nil || public(last.Signer) != public(now) || len(last.Older) != 1 || public(last.Older[0]) != public(first) {
+		t.Fatal(last)
+	}
+	s := m.scripts[0]
+	if s.Text != keySwitch || s.Env["PK95PROXAPPS_NEW_KEY"] != public(now) ||
+		s.Env["PK95PROXAPPS_OLD_KEYS"] != base64.StdEncoding.EncodeToString(first.PublicKey().Marshal()) {
+		t.Fatal(s.Text, s.Env)
+	}
+	if d = v.reload(d); d.Result.Str("deployer_key") != ssh.FingerprintSHA256(now.PublicKey()) {
+		t.Error(d.Result)
+	}
+	v.wantLines(d, "Der Container hat jetzt den neuen Deployer-Schlüssel.")
+	if old, _ := v.Key.Retired(); len(old) != 1 {
+		t.Error("alter Schlüssel zu früh gelöscht:", old)
+	}
+
+	// the other container is removed: nobody needs the old key any more
+	v.change(other, store.Fields{"result": other.Result.With(doc.Doc{"container_removed": true})})
+	if err := v.lookForUpdates(ctx, d); err != nil {
+		t.Fatal(err)
+	}
+	if old, _ := v.Key.Retired(); len(old) != 0 {
+		t.Error("alter Schlüssel noch da")
+	}
+	n := len(m.scripts)
+	if err := v.lookForUpdates(ctx, d); err != nil || len(m.scripts) != n+1 || m.scripts[n].Text == keySwitch {
+		t.Error("ohne alten Schlüssel kein Wechsel mehr", err)
+	}
+}
+
+// The switch in authorized_keys, run with bash and awk on a copy.
+func TestKeySwitchScript(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("ohne bash")
+	}
+	home := t.TempDir()
+	file := filepath.Join(home, ".ssh", "authorized_keys")
+	run := func(before, newKey, old string) string {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(before), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.Command("bash", "-euo", "pipefail", "-c", strings.ReplaceAll(keySwitch, "/root", home))
+		cmd.Env = append(os.Environ(), "PK95PROXAPPS_NEW_KEY="+newKey, "PK95PROXAPPS_OLD_KEYS="+old)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatal(string(out), err)
+		}
+		if info, err := os.Stat(file); err != nil || info.Mode().Perm() != 0o600 {
+			t.Error(info.Mode(), err)
+		}
+		raw, _ := os.ReadFile(file)
+		return string(raw)
+	}
+	const mine, oldest, old, newKey = "ssh-rsa MINE me@laptop", "ssh-ed25519 OLDEST pk95proxapps-deployer",
+		"ssh-ed25519 OLD pk95proxapps-deployer", "ssh-ed25519 NEW pk95proxapps-deployer"
+	if got := run(mine+"\n"+old+"\n"+oldest, newKey, "OLD OLDEST"); got != mine+"\n"+newKey+"\n" {
+		t.Errorf("%q", got)
+	}
+	// twice is like once, and a key with options before it goes as well
+	if got := run(mine+"\n"+newKey+"\nfrom=\"192.0.2.1\" "+old+"\n", newKey, "OLD"); got != mine+"\n"+newKey+"\n" {
+		t.Errorf("%q", got)
+	}
+	if err := os.RemoveAll(filepath.Join(home, ".ssh")); err != nil {
+		t.Fatal(err)
+	}
+	if got := run("", newKey, "OLD"); got != newKey+"\n" {
+		t.Errorf("%q", got)
+	}
+}
 
 func TestLookForUpdates(t *testing.T) {
 	v := setup(t)

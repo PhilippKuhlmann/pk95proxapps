@@ -56,6 +56,22 @@ if [[ -n "${PAPERLESS_URL:-}" ]]; then
 fi
 office=$([[ "${OFFICE:-0}" == 1 ]] && echo 1 || echo 0)
 
+# >>> env quoting (tested by .github/scripts/test-env-quoting.sh)
+# envq VALUE writes a value for an env file of Docker Compose so that it reads back exactly: in single quotes
+# Compose takes it literally; one with a single quote goes into double quotes, \, " and $ escaped.
+envq() {
+  local v=$1
+  if [[ "$v" != *"'"* ]]; then
+    printf "'%s'" "$v"
+    return
+  fi
+  v="${v//\\/\\\\}"
+  v="${v//\"/\\\"}"
+  v="${v//\$/\$\$}"
+  printf '"%s"' "$v"
+}
+# <<< env quoting
+
 umask 077
 {
   echo "PAPERLESS_SECRET_KEY=${PAPERLESS_SECRET_KEY}"
@@ -63,7 +79,7 @@ umask 077
   echo "PAPERLESS_DBPASS=${POSTGRES_PASSWORD}"
   echo "PAPERLESS_REDIS=redis://redis:6379"
   echo "PAPERLESS_ADMIN_USER=${ADMIN_USER}"
-  echo "PAPERLESS_ADMIN_PASSWORD=${ADMIN_PASS}"
+  echo "PAPERLESS_ADMIN_PASSWORD=$(envq "$ADMIN_PASS")"
   echo "PAPERLESS_OCR_LANGUAGE=${OCR_LANGUAGE:-deu+eng}"
   echo "PAPERLESS_TIME_ZONE=$(cat /etc/timezone 2>/dev/null || echo UTC)"
   echo "PAPERLESS_ALLOWED_HOSTS=${hosts}"

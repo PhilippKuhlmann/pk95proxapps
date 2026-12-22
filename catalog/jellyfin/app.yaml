@@ -33,7 +33,9 @@ parameters:
     help: >-
       Pfad im LXC, unter dem deine Medien liegen. ProxApps legt den Ordner nur an – binde dein NAS
       oder deine Platte danach in Proxmox als Mountpoint ein (Container → Ressourcen →
-      Hinzufügen → Mountpoint, Pfad wie hier) und starte den Container neu.
+      Hinzufügen → Mountpoint, Pfad wie hier) und starte den Container neu. Ein Ordner des
+      Proxmox-Hosts (Bind-Mount) verhindert Snapshots, dann aktualisiert ProxApps nur mit
+      abgeschaltetem „Snapshot vor Updates“.
   - key: PUBLIC_URL
     label: Öffentliche Adresse (optional)
     type: text
@@ -79,5 +81,6 @@ access:
 notes: |
   Öffne die Adresse oben: der Einrichtungsassistent legt dein Admin-Konto an. Füge danach Bibliotheken aus /media hinzu (im LXC: {MEDIA_PATH}).
   Medien: binde deine Freigabe in Proxmox als Mountpoint auf {MEDIA_PATH} ein und starte den Container neu – ProxApps richtet keine Mountpoints ein.
+  Ein Ordner des Proxmox-Hosts als Mountpoint (Bind-Mount) verhindert Snapshots: Updates laufen dann nur mit abgeschaltetem „Snapshot vor Updates“ in den Einstellungen, ohne Zurückrollen.
   Hardware-Transkodierung (/dev/dri, Intel Quick Sync) ist nicht eingerichtet; Jellyfin transkodiert per CPU. Für die GPU musst du das Gerät selbst in den LXC durchreichen und in der docker-compose.yml ergänzen.
   Daten: /opt/jellyfin (Einstellungen, Benutzer, Metadaten) – vor jedem Update legt ProxApps einen Snapshot an.

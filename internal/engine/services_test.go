@@ -203,6 +203,28 @@ func TestDeployerKey(t *testing.T) {
 	if raw, err := os.ReadFile(path + ".pub"); err != nil || strings.TrimSpace(string(raw)) != now {
 		t.Error(string(raw), err)
 	}
+	// the old pair stays for the containers that only know it so far, until it is not needed any more
+	old, err := k.Retired()
+	if err != nil || len(old) != 1 || public(old[0]) != pub {
+		t.Fatal(old, err)
+	}
+	if files, _ := filepath.Glob(path + ".old-*"); len(files) != 1 {
+		t.Fatal(files)
+	} else if info, err := os.Stat(files[0]); err != nil || info.Mode().Perm() != 0o600 {
+		t.Error(info.Mode(), err)
+	}
+	if err := k.Regenerate(); err != nil {
+		t.Fatal(err)
+	}
+	if older, err := k.Retired(); err != nil || len(older) != 2 || public(older[0]) != now || public(older[1]) != pub {
+		t.Error("neuester zuerst:", older, err)
+	}
+	if err := k.Forget(); err != nil {
+		t.Fatal(err)
+	}
+	if older, err := k.Retired(); err != nil || len(older) != 0 {
+		t.Error(older, err)
+	}
 	// a file that is no key is never replaced
 	if err := os.WriteFile(path, []byte("kaputt"), 0o600); err != nil {
 		t.Fatal(err)
@@ -532,6 +554,46 @@ func TestRemoveLeavesForeignContainersAlone(t *testing.T) {
 	}
 }
 
+// A container deleted in Proxmox is marked as removed; one that only cannot be read is not.
+func TestRemoveWhatIsGoneAlready(t *testing.T) {
+	v := setup(t)
+	v.core(func(*http.Request) (int, string) { return 202, "" })
+	d := v.deployment(9001, pvetest.Finished())
+	v.pve.Set("GET "+lxcPath(d)+"/config", pvetest.Answer{Status: 500, Body: `{"data":null}`})
+	if err := v.Remove(ctx, d.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.Jobs.RunAll(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if d = v.reload(d); d.Status != store.Removed || !d.Result.Bool("container_removed") || d.Result.Str("removal_error") != "" {
+		t.Errorf("%+v", d)
+	}
+	v.wantLines(d, "Container 9001 gibt es auf Proxmox nicht mehr.", "Als entfernt vermerkt.")
+	if len(v.pve.Calls("DELETE "))+len(v.pve.Calls("POST ")) != 0 {
+		t.Error("etwas angefasst")
+	}
+
+	// the number belongs to a guest, or the cluster does not answer: it stays
+	for _, guests := range []any{
+		[]pvetest.M{{"vmid": 9002, "node": "pve2", "type": "lxc", "name": "adguard"}},
+		pvetest.Answer{Status: 500, Body: `{"data":null}`},
+	} {
+		d := v.deployment(9002, pvetest.Finished())
+		v.pve.Set("GET "+lxcPath(d)+"/config", pvetest.Answer{Status: 500, Body: `{"data":null}`})
+		v.pve.Set("GET /cluster/resources", guests)
+		if err := v.Remove(ctx, d.ID); err != nil {
+			t.Fatal(err)
+		}
+		if err := v.Jobs.RunAll(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if d = v.reload(d); d.Status != store.Success || d.Result.Str("removal_error") == "" {
+			t.Errorf("%v: %+v", guests, d)
+		}
+	}
+}
+
 func TestRemoveThatFails(t *testing.T) {
 	v := setup(t)
 	d := v.deployment(9001, store.Fields{"status": store.Failed, "step": "install", "result": doc.Doc{"container_created": true}})
@@ -682,6 +744,10 @@ func TestRecover(t *testing.T) {
 	run, err := v.Store.Run(ctx, run.ID)
 	if err != nil || run.Status != store.Failed || run.Error != updateInterrupted+" Snapshot pk95proxapps_upd_1 steht für einen Rollback bereit." {
 		t.Errorf("%+v %v", run, err)
+	}
+	// it ended in the middle of the app update: back to the snapshot
+	if q := v.queued("RollbackUpdate"); len(q) != 1 || q[0].Int("updateRunId") != int(run.ID) {
+		t.Error(q)
 	}
 	var kinds []string
 	for _, q := range v.queued("SendCoreEvent") {

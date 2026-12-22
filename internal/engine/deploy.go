@@ -394,7 +394,7 @@ func (r *deployment) provision(ctx context.Context, app *catalog.App) error {
 	if err != nil {
 		return err
 	}
-	m, err := r.signIn(ctx, ip, r.hostKeys, timeout, func(l string) { r.log(ctx, "info", l) })
+	m, err := r.signIn(ctx, d, ip, r.hostKeys, timeout, func(l string) { r.log(ctx, "info", l) })
 	if err != nil {
 		return err
 	}

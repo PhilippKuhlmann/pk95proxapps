@@ -71,7 +71,7 @@ func (p *settings) save(c *live.Ctx, _ live.Args) error {
 }
 
 func (p *settings) regenerateKey(c *live.Ctx, _ live.Args) error {
-	_, err := p.send(c, request{Method: http.MethodPost, Path: "/api/deployer-key", Done: "Neues Deployer-Schlüsselpaar erzeugt. Bestehende Container behalten den alten Schlüssel."})
+	_, err := p.send(c, request{Method: http.MethodPost, Path: "/api/deployer-key", Done: "Neues Deployer-Schlüsselpaar erzeugt. Ausgerollte Container bekommen es bei der nächsten Anmeldung."})
 	return err
 }
 

@@ -56,6 +56,22 @@ if [[ ! -f "$DIR/secrets.env" ]]; then
 fi
 . "$DIR/secrets.env"
 
+# >>> env quoting (tested by .github/scripts/test-env-quoting.sh)
+# envq VALUE writes a value for an env file of Docker Compose so that it reads back exactly: in single quotes
+# Compose takes it literally; one with a single quote goes into double quotes, \, " and $ escaped.
+envq() {
+  local v=$1
+  if [[ "$v" != *"'"* ]]; then
+    printf "'%s'" "$v"
+    return
+  fi
+  v="${v//\\/\\\\}"
+  v="${v//\"/\\\"}"
+  v="${v//\$/\$\$}"
+  printf '"%s"' "$v"
+}
+# <<< env quoting
+
 umask 077
 {
   echo "PUID=1000"
@@ -74,7 +90,7 @@ umask 077
     echo "LDAP_SERVER=${LDAP_SERVER}"
     echo "LDAP_BASE_DN=${LDAP_BASE_DN}"
     echo "LDAP_DN=${LDAP_BIND_DN:-false}"
-    echo "LDAP_PASS=${LDAP_BIND_PASS:-false}"
+    echo "LDAP_PASS=$(envq "${LDAP_BIND_PASS:-false}")"
     # In a default after ":-" the first "}" ends the expansion: keep the filter in a variable.
     default_filter='(&(sAMAccountName={user}))'
     echo "LDAP_USER_FILTER=${LDAP_USER_FILTER:-$default_filter}"

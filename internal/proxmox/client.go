@@ -481,7 +481,16 @@ func (c *Client) Wait(ctx context.Context, upid string, timeout time.Duration, o
 	for {
 		var status doc.Doc
 		if err := c.get(ctx, base+"/status", nil, &status); err != nil {
-			return Result{}, err
+			// The task runs on: a look that failed on the way says nothing about it.
+			if !passing(err) || time.Now().After(until) {
+				return Result{}, err
+			}
+			select {
+			case <-ctx.Done():
+				return Result{}, ctx.Err()
+			case <-time.After(c.poll):
+			}
+			continue
 		}
 		var lines []doc.Doc
 		if err := c.get(ctx, base+"/log", Params{"start": seen, "limit": 500}, &lines); err == nil {
@@ -512,6 +521,16 @@ func (c *Client) Wait(ctx context.Context, upid string, timeout time.Duration, o
 }
 
 // ---- helpers ---------------------------------------------------------------------------------
+
+// passing says whether an error may go away by itself: no answer, or the server is busy or broke for a moment.
+// A wrong certificate or a refusal stays.
+func passing(err error) bool {
+	var e *Error
+	if !errors.As(err, &e) || errors.Is(err, errPin) {
+		return false
+	}
+	return e.Status == 0 || e.Status == http.StatusTooManyRequests || e.Status >= 500
+}
 
 func q(v string) string { return url.PathEscape(v) }
 

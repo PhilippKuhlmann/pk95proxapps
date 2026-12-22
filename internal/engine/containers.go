@@ -472,6 +472,11 @@ func (e *Engine) remove(ctx context.Context, d *store.Deployment) error {
 		return err
 	}
 	if err := mustOwn(ctx, c, d); err != nil {
+		if _, unread := c.LXCConfig(ctx, d.Node, d.VMID); unread != nil && gone(ctx, c, d) {
+			e.line(ctx, d.ID, 0, "info", "r_check", fmt.Sprintf("Container %d gibt es auf Proxmox nicht mehr.", d.VMID))
+			begin("r_cleanup", "Gebe VMID und IP frei …")
+			return e.removed(ctx, d, "Als entfernt vermerkt.")
+		}
 		var foreign *Conflict
 		if errors.As(err, &foreign) {
 			return &Conflict{strings.TrimRight(foreign.Message, ".") + " – aus Sicherheitsgründen nicht entfernt."}
@@ -501,13 +506,25 @@ func (e *Engine) remove(ctx context.Context, d *store.Deployment) error {
 	}
 
 	begin("r_cleanup", "Gebe VMID und IP frei …")
+	return e.removed(ctx, d, fmt.Sprintf("Container %d wurde entfernt.", d.VMID))
+}
+
+// removed ends a removal.
+func (e *Engine) removed(ctx context.Context, d *store.Deployment, message string) error {
 	e.forgetIPs(d.ConnectionID)
 	if _, err := e.update(ctx, d, store.Removing, store.Fields{"status": store.Removed, "step": "removed",
 		"result": d.Result.With(doc.Doc{"container_removed": true})}, true); err != nil {
 		return err
 	}
-	e.line(ctx, d.ID, 0, "success", "r_cleanup", fmt.Sprintf("Container %d wurde entfernt.", d.VMID))
+	e.line(ctx, d.ID, 0, "success", "r_cleanup", message)
 	return nil
+}
+
+// gone says whether the container of a deployment, whose config cannot be read, was deleted in Proxmox: no
+// guest of the cluster has its number any more. When the cluster cannot say, it is not gone.
+func gone(ctx context.Context, c *proxmox.Client, d *store.Deployment) bool {
+	guests, err := c.Guests(ctx)
+	return err == nil && !slices.ContainsFunc(guests, func(g proxmox.Guest) bool { return g.VMID == d.VMID })
 }
 
 // ---- jobs ------------------------------------------------------------------------------------
@@ -593,6 +610,7 @@ func (e *Engine) Recover(ctx context.Context) error {
 			return err
 		}
 		e.line(ctx, r.DeploymentID, r.ID, "error", r.Step, why)
+		e.rollBackHalfway(ctx, r, r.Step)
 	}
 	return nil
 }
