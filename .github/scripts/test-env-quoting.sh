@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Writes difficult values with envq into an env file and lets Docker Compose read them back, as for the apps.
+# Writes difficult values with envq into an env file and reads them back in a container started by Docker
+# Compose, as for the apps.
 # Every catalog script that carries envq must carry the same one.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -31,15 +32,18 @@ services:
     image: docker.io/library/busybox:1.37
     env_file: app.env
 YAML
-HOME=/should/not/appear A=wrong docker compose -f "$dir/compose.yml" config --format json > "$dir/config.json"
+# What the app sees: printed in a container. "docker compose config" would write each $ as $$ again.
+args=()
+for i in "${!values[@]}"; do args+=("V$i"); done
+mapfile -t got < <(HOME=/should/not/appear A=wrong docker compose -f "$dir/compose.yml" run --rm -T app printenv "${args[@]}")
 fail=0
 for i in "${!values[@]}"; do
-  got="$(jq -r --arg k "V$i" '.services.app.environment[$k]' "$dir/config.json")"
-  if [[ "$got" == "${values[$i]}" ]]; then
+  if [[ "${got[$i]-}" == "${values[$i]}" ]]; then
     echo "ok   $(printf '%q' "${values[$i]}")"
   else
-    echo "FAIL $(printf '%q' "${values[$i]}"): erhalten $(printf '%q' "$got")"
+    echo "FAIL $(printf '%q' "${values[$i]}"): erhalten $(printf '%q' "${got[$i]-}")"
     fail=1
   fi
 done
+docker compose -f "$dir/compose.yml" down --rmi all >/dev/null 2>&1 || true
 exit "$fail"
