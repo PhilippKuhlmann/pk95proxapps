@@ -37,6 +37,11 @@ repaired() {
   grep '^LDAP_USER_FILTER=' "$dir/bookstack.env"
 }
 check 'update: broken default' "$(repaired '(&(sAMAccountName={user))}')" 'LDAP_USER_FILTER=(&(sAMAccountName={user}))'
+repaired '(&(sAMAccountName={user))}' >/dev/null
+check 'update: repaired asks for new containers' "$filter_repaired" 1
+filter_repaired=
+repaired '(&(sAMAccountName={user}))' >/dev/null
+check 'update: nothing to repair, containers stay' "$filter_repaired" ''
 check 'update: broken default of app.yaml' "$(repaired '(&(sAMAccountName={user}))))}')" 'LDAP_USER_FILTER=(&(sAMAccountName={user}))'
 check 'update: broken own filter' "$(repaired '(&(objectClass=user)(uid={user}))))}')" 'LDAP_USER_FILTER=(&(objectClass=user)(uid={user}))'
 check 'update: filter changed by hand stays' "$(repaired '(&(objectClass=person)(sAMAccountName={user}))')" \

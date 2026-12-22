@@ -15,6 +15,8 @@ cd "$DIR"
 # >>> user filter (tested by .github/scripts/test-bookstack-filter.sh)
 # Up to 2.0.0 install.sh wrote "))}" behind the LDAP user filter, so no sign-in through LDAP worked.
 # A filter ends with ")", so a value ending in "))}" is only that mistake: a filter changed by hand stays.
+# Compose does not notice a changed env file, so filter_repaired asks for new containers.
+filter_repaired=
 repair_filter() {
   local file=$1 line value fixed bad='))}' tmp
   line="$(grep -m1 '^LDAP_USER_FILTER=' "$file" || true)"
@@ -31,6 +33,7 @@ repair_filter() {
     printf '%s\n' "$line"
   done < "$file" > "$tmp"
   mv "$tmp" "$file"
+  filter_repaired=1
   echo "==> LDAP-Benutzerfilter repariert"
 }
 # <<< user filter
@@ -42,6 +45,7 @@ up() { [[ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://127.0.0
 echo "==> Installiert: $(version)"
 docker compose --env-file secrets.env pull -q
 docker compose --env-file secrets.env up -d
+[[ -z "$filter_repaired" ]] || docker compose --env-file secrets.env up -d --force-recreate --no-deps bookstack
 for _ in $(seq 1 200); do up && break; sleep 3; done
 up || { echo "BookStack antwortet nach dem Update nicht" >&2; docker compose --env-file secrets.env logs --tail 40 bookstack >&2; exit 1; }
 docker image prune -f >/dev/null

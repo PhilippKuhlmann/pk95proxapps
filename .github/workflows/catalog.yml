@@ -71,10 +71,12 @@ jobs:
               curl -sf -o "$RUNNER_TEMP/login.html" http://127.0.0.1:6875/login && grep -qi bookstack "$RUNNER_TEMP/login.html"
               grep -q '^PK95PROXAPPS_VAR:ACCESS_URL=http://127.0.0.1:6875/$' "$RUNNER_TEMP/install.log"
               sudo grep -qx 'LDAP_USER_FILTER=(&(sAMAccountName={user}))' /opt/bookstack/bookstack.env
-            # The filter as 2.0.0 wrote it: update.sh repairs it.
+            # The filter as 2.0.0 wrote it, in the file and the running container: update.sh repairs both.
             before_update: |
               sudo sed -i 's/^LDAP_USER_FILTER=.*$/&))}/' /opt/bookstack/bookstack.env
               sudo grep -qx 'LDAP_USER_FILTER=(&(sAMAccountName={user}))))}' /opt/bookstack/bookstack.env
+              sudo bash -c 'cd /opt/bookstack && docker compose --env-file secrets.env up -d --force-recreate bookstack'
+              test "$(sudo docker exec bookstack printenv LDAP_USER_FILTER)" = '(&(sAMAccountName={user}))))}'
             after_update: |
               sudo grep -qx 'LDAP_USER_FILTER=(&(sAMAccountName={user}))' /opt/bookstack/bookstack.env
               test "$(sudo docker exec bookstack printenv LDAP_USER_FILTER)" = '(&(sAMAccountName={user}))'
