@@ -41,6 +41,22 @@ systemctl restart docker
 install -d -m 0750 "$DIR"
 install -d -m 0755 -o 1000 -g 1000 "$DIR/configs" "$DIR/logs" "$DIR/customFiles" "$DIR/pipeline" "$DIR/storage"
 
+# >>> env quoting (tested by .github/scripts/test-env-quoting.sh)
+# envq VALUE writes a value for an env file of Docker Compose so that it reads back exactly: in single quotes
+# Compose takes it literally; one with a single quote goes into double quotes, \, " and $ escaped.
+envq() {
+  local v=$1
+  if [[ "$v" != *"'"* ]]; then
+    printf "'%s'" "$v"
+    return
+  fi
+  v="${v//\\/\\\\}"
+  v="${v//\"/\\\"}"
+  v="${v//\$/\$\$}"
+  printf '"%s"' "$v"
+}
+# <<< env quoting
+
 umask 077
 {
   echo "PUID=1000"
@@ -54,7 +70,7 @@ umask 077
     echo "SECURITY_ENABLELOGIN=true"
     echo "SECURITY_LOGINMETHOD=normal"
     echo "SECURITY_INITIALLOGIN_USERNAME=${ADMIN_USER}"
-    echo "SECURITY_INITIALLOGIN_PASSWORD=${ADMIN_PASS}"
+    echo "SECURITY_INITIALLOGIN_PASSWORD=$(envq "$ADMIN_PASS")"
   else
     echo "SECURITY_ENABLELOGIN=false"
   fi

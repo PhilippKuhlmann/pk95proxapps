@@ -29,6 +29,9 @@ jobs:
       # authentik must step through the release lines one at a time.
       - run: .github/scripts/test-authentik-lines.sh
       - run: .github/scripts/test-bookstack-filter.sh
+      # Values with $, # and quotes read back in a container started by Docker Compose.
+      - run: .github/scripts/test-env-quoting.sh
+      - run: .github/scripts/test-nextcloud-update.sh
 
   smoke:
     needs: shellcheck
@@ -67,19 +70,24 @@ jobs:
             params: |
               APP_URL=http://127.0.0.1:6875
               LDAP_ENABLED=1
+              LDAP_BIND_PASS='pa$s #w'
             check: |
               curl -sf -o "$RUNNER_TEMP/login.html" http://127.0.0.1:6875/login && grep -qi bookstack "$RUNNER_TEMP/login.html"
               grep -q '^PK95PROXAPPS_VAR:ACCESS_URL=http://127.0.0.1:6875/$' "$RUNNER_TEMP/install.log"
               sudo grep -qx 'LDAP_USER_FILTER=(&(sAMAccountName={user}))' /opt/bookstack/bookstack.env
-            # The filter as 2.0.0 wrote it, in the file and the running container: update.sh repairs both.
+              test "$(sudo docker exec bookstack printenv LDAP_PASS)" = 'pa$s #w'
+            # Filter and password as 2.0.0 wrote them, in the file and the running container: update.sh repairs both.
             before_update: |
-              sudo sed -i 's/^LDAP_USER_FILTER=.*$/&))}/' /opt/bookstack/bookstack.env
+              sudo sed -i -e 's/^LDAP_USER_FILTER=.*$/&))}/' -e "s/^LDAP_PASS='\(.*\)'$/LDAP_PASS=\1/" /opt/bookstack/bookstack.env
               sudo grep -qx 'LDAP_USER_FILTER=(&(sAMAccountName={user}))))}' /opt/bookstack/bookstack.env
+              sudo grep -qxF 'LDAP_PASS=pa$s #w' /opt/bookstack/bookstack.env
               sudo bash -c 'cd /opt/bookstack && docker compose --env-file secrets.env up -d --force-recreate bookstack'
               test "$(sudo docker exec bookstack printenv LDAP_USER_FILTER)" = '(&(sAMAccountName={user}))))}'
+              test "$(sudo docker exec bookstack printenv LDAP_PASS)" != 'pa$s #w'
             after_update: |
               sudo grep -qx 'LDAP_USER_FILTER=(&(sAMAccountName={user}))' /opt/bookstack/bookstack.env
               test "$(sudo docker exec bookstack printenv LDAP_USER_FILTER)" = '(&(sAMAccountName={user}))'
+              test "$(sudo docker exec bookstack printenv LDAP_PASS)" = 'pa$s #w'
           - app: forgejo
             params: |
               ADMIN_EMAIL=ci@example.com

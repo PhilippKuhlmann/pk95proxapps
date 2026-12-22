@@ -86,7 +86,7 @@ templ ownKey(p *settings) {
 	@ui.Panel(ui.P{}) {
 		<div class="flex items-center justify-between gap-3">
 			<div class={ titleClass }>Deployer-Schlüssel</div>
-			@ui.Button(ui.B{Type: "button", Color: "gray", Size: "sm", Attrs: ui.Ask(ui.Q{Title: "Neues Schlüsselpaar erzeugen?", Text: "Neue Deployments verwenden dann den neuen Schlüssel. Bereits ausgerollte Container behalten den alten.", Button: "Neu erzeugen", Blue: true, OK: "$wire.regenerateKey()"})}) {
+			@ui.Button(ui.B{Type: "button", Color: "gray", Size: "sm", Attrs: ui.Ask(ui.Q{Title: "Neues Schlüsselpaar erzeugen?", Text: "Neue Deployments verwenden dann den neuen Schlüssel. Ausgerollte Container bekommen ihn, sobald PK95 ProxApps sich das nächste Mal anmeldet, spätestens bei der Update-Prüfung. Bis dahin gilt der alte weiter.", Button: "Neu erzeugen", Blue: true, OK: "$wire.regenerateKey()"})}) {
 				@ui.Icon(ui.I{Name: "refresh", Class: "h-4 w-4"})
 				Neu erzeugen
 			}

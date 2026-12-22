@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -126,10 +127,48 @@ func (e *Engine) updateGivenUp(ctx context.Context, j jobs.Job, cause error) {
 		step := r.Step
 		err = e.endRun(ctx, r, store.Fields{"status": store.Failed, "error": cut(why, 2000)})
 		e.line(ctx, d.ID, r.ID, "error", step, why)
+		if err == nil {
+			e.rollBackHalfway(ctx, r, step, time.Time{})
+		}
 	}
 	if err != nil {
 		e.Log.Error("Ende eines Updates", "error", err)
 	}
+}
+
+// halfway are the steps in which an update changes the container: ended there, it may be half updated.
+var halfway = []string{"u_os", "u_app", "u_verify"}
+
+// rollbackWindow is how long after the last sign of an interrupted update the way back is still automatic:
+// later the app may have been used since, and what was entered would be lost.
+const rollbackWindow = 30 * time.Minute
+
+// rollBackHalfway queues the way back to the snapshot for an update that ended halfway, because its time
+// was up or the program ended, when the settings want failed updates rolled back. seen is the last sign of
+// an update the program ended in; zero when it gave up the update itself.
+func (e *Engine) rollBackHalfway(ctx context.Context, r *store.Run, step string, seen time.Time) {
+	if r.Snapshot == "" || !r.SnapshotExists || !slices.Contains(halfway, step) {
+		return
+	}
+	if !seen.IsZero() && e.Store.Now().Sub(seen) > rollbackWindow {
+		e.line(ctx, r.DeploymentID, r.ID, "info", step, fmt.Sprintf("Kein automatischer Rollback: Das Update wurde vor mehr als %d Minuten "+
+			"unterbrochen, die App kann seitdem benutzt worden sein. Snapshot %s steht für einen Rollback von Hand bereit.",
+			int(rollbackWindow.Minutes()), r.Snapshot))
+		return
+	}
+	v, err := e.Store.Settings(ctx)
+	if err == nil && !v.AutoRollback {
+		return
+	}
+	if err == nil {
+		_, err = e.queueRollback(ctx, r.DeploymentID, r.ID)
+	}
+	if err != nil {
+		e.Log.Error("Automatischer Rollback", "run", r.ID, "error", err)
+		e.line(ctx, r.DeploymentID, r.ID, "error", step, "Automatischer Rollback nicht möglich: "+upstream(err).Error())
+		return
+	}
+	e.line(ctx, r.DeploymentID, r.ID, "info", step, fmt.Sprintf("Automatischer Rollback auf %s eingeplant.", r.Snapshot))
 }
 
 // reachable checks that the container is ours and runs.
@@ -147,10 +186,57 @@ func (e *Engine) reachable(ctx context.Context, d *store.Deployment, timeout tim
 		return nil, err
 	case status.Str("status") != "running":
 		return nil, fail("Container %d läuft nicht – %s.", d.VMID, stopped)
-	case d.IP == "":
+	}
+	if err := e.followDHCP(ctx, c, d); err != nil {
+		return nil, err
+	}
+	if d.IP == "" {
 		return nil, fail(noAddress)
 	}
 	return c, nil
+}
+
+// ownAddress is the IPv4 address of the container's own network card, the one of net0 (eth0 unless it says
+// otherwise); "" while it has none. Bridges of Docker in the container have addresses as well.
+func ownAddress(ctx context.Context, c *proxmox.Client, node string, vmid int) (string, error) {
+	config, err := c.LXCConfig(ctx, node, vmid)
+	if err != nil {
+		return "", err
+	}
+	name := cmp.Or(proxmox.ParseKV(config.Str("net0"))["name"], "eth0")
+	list, err := c.LXCInterfaces(ctx, node, vmid)
+	for _, i := range list {
+		if i.Name == name {
+			ip, _, _ := strings.Cut(i.Inet, "/")
+			return ip, nil
+		}
+	}
+	return "", err
+}
+
+// followDHCP takes the address a container with DHCP has now: it may have got another one since it was
+// rolled out. Without an answer the known address stays.
+func (e *Engine) followDHCP(ctx context.Context, c *proxmox.Client, d *store.Deployment) error {
+	if net := d.Spec.Sub("net"); net.Str("mode") == "static" && net.Str("ip") != "" {
+		return nil
+	}
+	ip, err := ownAddress(ctx, c, d.Node, d.VMID)
+	if err != nil || ip == "" || ip == d.IP {
+		return nil
+	}
+	old := d.IP
+	f := store.Fields{"ip": ip}
+	if app := e.Catalog.Get(d.AppID); app != nil && d.Result.Str("url") != "" {
+		values := placeholders(d)
+		values["ip"] = ip
+		f["result"] = d.Result.With(doc.Doc{"url": catalog.Render(app.Access.Str("url"), values),
+			"notes": catalog.Render(app.Notes, values), "proxy_url": catalog.Render(app.Proxy.Str("url"), values)})
+	}
+	if _, err := e.update(ctx, d, "", f, false); err != nil {
+		return err
+	}
+	e.line(ctx, d.ID, 0, "info", "", fmt.Sprintf("Neue DHCP-Adresse von Container %d: %s (vorher %s).", d.VMID, ip, cmp.Or(old, "keine")))
+	return nil
 }
 
 func (u *updateRun) update(ctx context.Context) error {
@@ -237,6 +323,16 @@ func (u *updateRun) snapshot(ctx context.Context, v store.Settings) error {
 	if err := u.begin(ctx, "u_snapshot"); err != nil {
 		return err
 	}
+	config, err := u.client.LXCConfig(ctx, u.d.Node, u.d.VMID)
+	if err != nil {
+		return err
+	}
+	if mounts := hostMounts(config); len(mounts) > 0 {
+		return fail("Proxmox kann von Container %d keinen Snapshot anlegen, weil Ordner direkt vom Proxmox-Host eingehängt sind (%s). "+
+			"Das Update wurde deshalb nicht begonnen, der Container ist unverändert. Ohne Snapshot aktualisiert PK95 ProxApps, wenn "+
+			"„Snapshot vor Updates“ in den Einstellungen abgeschaltet ist – bei einem Fehler gibt es dann aber kein Zurückrollen.",
+			u.d.VMID, strings.Join(mounts, ", "))
+	}
 	name := snapshotPrefix + u.Store.Now().In(v.Location()).Format("20060102_150405")
 	u.log(ctx, "info", "Lege Snapshot "+name+" an …")
 	upid, err := u.client.Snapshot(ctx, u.d.Node, u.d.VMID, name, fmt.Sprintf("PK95 ProxApps: vor Update #%d (%s)", u.r.ID, u.d.AppName))
@@ -248,6 +344,9 @@ func (u *updateRun) snapshot(ctx context.Context, v store.Settings) error {
 		return err
 	}
 	if !res.OK {
+		if strings.Contains(res.Exit, "snapshot feature is not available") {
+			return fail("Snapshot fehlgeschlagen: Ein Speicher von Container %d kann keine Snapshots (%s). Das Update wurde nicht begonnen.", u.d.VMID, res.Exit)
+		}
 		return fail("Snapshot fehlgeschlagen: %s", res.Exit)
 	}
 	if err := u.changeRun(ctx, u.r, store.Fields{"snapshot": name, "snapshot_exists": true}); err != nil {
@@ -255,6 +354,22 @@ func (u *updateRun) snapshot(ctx context.Context, v store.Settings) error {
 	}
 	u.log(ctx, "info", "Snapshot angelegt.")
 	return nil
+}
+
+var mountPoint = regexp.MustCompile(`^mp\d+$`)
+
+// hostMounts are the mount points of a container that come straight from the Proxmox host (bind and device
+// mounts): they are no volume of a storage, so Proxmox cannot take a snapshot of the container.
+func hostMounts(config doc.Doc) []string {
+	var out []string
+	for key := range config {
+		volume, _, _ := strings.Cut(config.Str(key), ",")
+		if mountPoint.MatchString(key) && strings.HasPrefix(volume, "/") {
+			out = append(out, key+": "+volume)
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 var osCount = regexp.MustCompile(`^PK95PROXAPPS_OS_COUNT=(\d+)`)
@@ -270,7 +385,7 @@ if [ -f /var/run/reboot-required ]; then echo "==> Hinweis: Das System empfiehlt
 
 // scripts updates the Debian packages and then the app.
 func (u *updateRun) scripts(ctx context.Context, app *catalog.App, secrets store.Secrets) error {
-	m, err := u.signIn(ctx, u.d.IP, u.d.Result.Strings("host_keys"), time.Minute, func(l string) { u.log(ctx, "info", l) })
+	m, err := u.signIn(ctx, u.d, u.d.IP, u.d.Result.Strings("host_keys"), time.Minute, func(l string) { u.log(ctx, "info", l) })
 	if err != nil {
 		return err
 	}
@@ -371,10 +486,15 @@ func (u *updateRun) rollback(ctx context.Context) error {
 	if err == nil && !res.OK {
 		err = fail("%s", res.Exit)
 	}
+	if err == nil && u.d.Result.Has("deployer_key") {
+		// authorized_keys is that of the snapshot again: the next sign-in moves the container to the key once more
+		_, err = u.Engine.update(ctx, u.d, "", store.Fields{"result": u.d.Result.With(doc.Doc{"deployer_key": nil, "deployer_key_at": nil})}, false)
+	}
 	return err
 }
 
-// rollbackJob is the rollback the user asked for. The update keeps its state when it fails.
+// rollbackJob is the rollback the user asked for, or that an update which ended halfway left. The update keeps
+// its state when it fails.
 func (e *Engine) rollbackJob(ctx context.Context, j jobs.Job) error {
 	r, d, err := e.updateOf(ctx, j)
 	if r == nil || err != nil {
@@ -396,7 +516,7 @@ func (e *Engine) rollbackJob(ctx context.Context, j jobs.Job) error {
 	if err := u.changeRun(ctx, r, store.Fields{"status": store.RolledBack}); err != nil {
 		return err
 	}
-	u.log(ctx, "success", fmt.Sprintf("Manuell auf den Stand vor Update #%d zurückgerollt (%s).", r.ID, r.Snapshot))
+	u.log(ctx, "success", fmt.Sprintf("Auf den Stand vor Update #%d zurückgerollt (%s).", r.ID, r.Snapshot))
 	if err := e.lookForUpdates(ctx, d); err != nil && ctx.Err() == nil {
 		e.Log.Warn("Versionsprüfung nach dem Rollback", "host", d.Hostname, "error", err) // the next check shows it
 	}
@@ -511,7 +631,7 @@ echo "PK95PROXAPPS_OS_UPDATES=$(apt-get -s -o Debug::NoLocking=1 dist-upgrade 2>
 	if app != nil && app.InstalledVersion != "" {
 		script += "v=\"$( ( " + app.InstalledVersion + " ) 2>/dev/null | head -n1 || true)\"\necho \"PK95PROXAPPS_APP_VERSION=$v\"\n"
 	}
-	m, err := e.signIn(ctx, d.IP, d.Result.Strings("host_keys"), 30*time.Second, nil)
+	m, err := e.signIn(ctx, d, d.IP, d.Result.Strings("host_keys"), 30*time.Second, nil)
 	if err != nil {
 		return out, err
 	}

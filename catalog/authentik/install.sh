@@ -53,6 +53,22 @@ if [[ -f "$DIR/pk95proxapps.env" ]]; then
   old="$(sed -n 's/^AUTHENTIK_TAG=//p' "$DIR/pk95proxapps.env")"
   TAG="${old:-$TAG}"
 fi
+# >>> env quoting (tested by .github/scripts/test-env-quoting.sh)
+# envq VALUE writes a value for an env file of Docker Compose so that it reads back exactly: in single quotes
+# Compose takes it literally; one with a single quote goes into double quotes, \, " and $ escaped.
+envq() {
+  local v=$1
+  if [[ "$v" != *"'"* ]]; then
+    printf "'%s'" "$v"
+    return
+  fi
+  v="${v//\\/\\\\}"
+  v="${v//\"/\\\"}"
+  v="${v//\$/\$\$}"
+  printf '"%s"' "$v"
+}
+# <<< env quoting
+
 umask 077
 printf 'AUTHENTIK_TAG=%s\nWEB_PORT=%s\n' "$TAG" "$WEB_PORT" > "$DIR/pk95proxapps.env"
 # .env is what docker compose reads for ${...} in the compose file.
@@ -60,7 +76,7 @@ cat "$DIR/pk95proxapps.env" "$DIR/secrets.env" > "$DIR/.env"
 # Only read on the very first start (creates the user akadmin); removed again below.
 {
   echo "AUTHENTIK_BOOTSTRAP_EMAIL=${ADMIN_EMAIL}"
-  echo "AUTHENTIK_BOOTSTRAP_PASSWORD=${ADMIN_PASS}"
+  echo "AUTHENTIK_BOOTSTRAP_PASSWORD=$(envq "$ADMIN_PASS")"
 } > "$DIR/bootstrap.env"
 
 cat > "$DIR/docker-compose.yml" <<'YAML'

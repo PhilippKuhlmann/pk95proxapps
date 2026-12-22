@@ -223,6 +223,23 @@ func TestConnectChecksTheHostKey(t *testing.T) {
 	}
 }
 
+// After a new deployer key, a container that only knows the old one is still reached with it.
+func TestConnectWithAnOlderKey(t *testing.T) {
+	c := start(t, nil)
+	to := c.target()
+	to.Signer, to.Older = signer(t), []ssh.Signer{signer(t), c.client}
+	m, err := Connect(t.Context(), to)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.Close()
+	to.Older = nil
+	to.Timeout = 60 * time.Millisecond
+	if _, err := Connect(t.Context(), to); err == nil {
+		t.Error("ohne den alten Schlüssel angemeldet")
+	}
+}
+
 func TestConnectGivesUp(t *testing.T) {
 	c := start(t, nil)
 	to := c.target()

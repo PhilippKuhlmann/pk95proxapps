@@ -624,7 +624,7 @@ func ownKey(p *settings) templ.Component {
 				}
 				return nil
 			})
-			templ_7745c5c3_Err = ui.Button(ui.B{Type: "button", Color: "gray", Size: "sm", Attrs: ui.Ask(ui.Q{Title: "Neues Schlüsselpaar erzeugen?", Text: "Neue Deployments verwenden dann den neuen Schlüssel. Bereits ausgerollte Container behalten den alten.", Button: "Neu erzeugen", Blue: true, OK: "$wire.regenerateKey()"})}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var24), templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = ui.Button(ui.B{Type: "button", Color: "gray", Size: "sm", Attrs: ui.Ask(ui.Q{Title: "Neues Schlüsselpaar erzeugen?", Text: "Neue Deployments verwenden dann den neuen Schlüssel. Ausgerollte Container bekommen ihn, sobald PK95 ProxApps sich das nächste Mal anmeldet, spätestens bei der Update-Prüfung. Bis dahin gilt der alte weiter.", Button: "Neu erzeugen", Blue: true, OK: "$wire.regenerateKey()"})}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var24), templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

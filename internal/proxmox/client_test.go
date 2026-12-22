@@ -303,6 +303,30 @@ func TestWait(t *testing.T) {
 	if res, err := c.Wait(ctx, "UPID:pve1:x", 0, nil); err != nil || res.OK || res.Exit != "Zeitüberschreitung" {
 		t.Error(res, err)
 	}
+	// a look at the status fails on the way: the task is followed on
+	asked = 0
+	cluster.Set("GET /nodes/pve1/tasks/UPID:pve1:y/status", func(pvetest.Request) any {
+		switch asked++; asked {
+		case 1:
+			return pvetest.Answer{Status: 503, Body: `{"data":null}`}
+		case 2:
+			return pvetest.Answer{Err: errors.New("connection reset by peer")}
+		}
+		return pvetest.M{"status": "stopped", "exitstatus": "OK"}
+	})
+	if res, err := c.Wait(ctx, "UPID:pve1:y", time.Minute, nil); err != nil || !res.OK || asked != 3 {
+		t.Error(res, err, asked)
+	}
+	// a refusal stays one, and so does a server that does not come back in time
+	cluster.Set("GET /nodes/pve1/tasks/UPID:pve1:y/status", pvetest.Answer{Status: 403, Body: `{"data":null}`})
+	if _, err := c.Wait(ctx, "UPID:pve1:y", time.Minute, nil); err == nil || !strings.Contains(err.Error(), "403") {
+		t.Error(err)
+	}
+	cluster.Set("GET /nodes/pve1/tasks/UPID:pve1:y/status", pvetest.Answer{Status: 500, Body: `{"data":null}`})
+	if _, err := c.Wait(ctx, "UPID:pve1:y", 0, nil); err == nil || !strings.Contains(err.Error(), "500") {
+		t.Error(err)
+	}
+
 	gone, cancel := context.WithCancel(ctx)
 	cancel()
 	if _, err := c.Wait(gone, "UPID:pve1:x", time.Minute, nil); err == nil {

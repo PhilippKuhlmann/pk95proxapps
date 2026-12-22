@@ -7,14 +7,17 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"golang.org/x/crypto/ssh"
 )
 
 // DeployerKey is the ed25519 key pair the program signs in with to the containers it created. The file
-// is that of 1.x and is read every time: nothing to keep in step when a new pair is made.
+// is that of 1.x and is read every time: nothing to keep in step when a new pair is made. A pair that was
+// replaced stays beside it as <file>.old-<time> until every container has the new one.
 type DeployerKey struct {
 	Path string
 	mu   sync.Mutex
@@ -54,12 +57,59 @@ func public(s ssh.Signer) string {
 	return strings.TrimSpace(string(ssh.MarshalAuthorizedKey(s.PublicKey()))) + " " + keyComment
 }
 
-// Regenerate makes a new pair. Containers that exist keep the old one.
+// Regenerate makes a new pair. The old one stays for the containers that only know it so far.
 func (k *DeployerKey) Regenerate() error {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	_, err := k.create()
+	raw, err := os.ReadFile(k.Path)
+	if err == nil {
+		err = os.WriteFile(fmt.Sprintf("%s.old-%d", k.Path, time.Now().UnixNano()), raw, 0o600)
+	} else if os.IsNotExist(err) {
+		err = nil
+	}
+	if err != nil {
+		return fmt.Errorf("Der bisherige Deployer-Schlüssel konnte nicht aufbewahrt werden: %w", err)
+	}
+	_, err = k.create()
 	return err
+}
+
+// Retired are the pairs that were replaced, the newest first.
+func (k *DeployerKey) Retired() ([]ssh.Signer, error) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	var out []ssh.Signer
+	for _, file := range k.retired() {
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			return nil, fmt.Errorf("Alten Deployer-Schlüssel lesen: %w", err)
+		}
+		signer, err := ssh.ParsePrivateKey(raw)
+		if err != nil {
+			return nil, fmt.Errorf("%s enthält keinen privaten Schlüssel.", file)
+		}
+		out = append(out, signer)
+	}
+	return out, nil
+}
+
+// Forget deletes the pairs that were replaced: no container needs them any more.
+func (k *DeployerKey) Forget() error {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	for _, file := range k.retired() {
+		if err := os.Remove(file); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (k *DeployerKey) retired() []string {
+	files, _ := filepath.Glob(k.Path + ".old-*") // the names carry the time in nanoseconds: same length
+	slices.Sort(files)
+	slices.Reverse(files)
+	return files
 }
 
 func (k *DeployerKey) create() ([]byte, error) {

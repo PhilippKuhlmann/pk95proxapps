@@ -38,7 +38,19 @@ done
 
 after="$(docker exec "$MASTER" cat /var/www/docker-aio/php/templates/includes/aio-version.twig 2>/dev/null | tr -d ' \n' || true)"
 echo "==> AIO-Version nachher: ${after:-unbekannt}"
-if docker exec --user www-data nextcloud-aio-nextcloud php occ status --output=json >/tmp/occ.json 2>/dev/null; then
-  echo "==> Nextcloud $(jq -r '.versionstring // "?"' /tmp/occ.json) läuft"
-fi
-rm -f /tmp/occ.json
+
+# The health check of the app only reaches the AIO interface: whether Nextcloud itself works is asked here.
+# AIO starts the containers one after the other and Nextcloud may migrate its database first: wait for it.
+status=""
+for _ in $(seq 1 120); do
+  if status="$(docker exec --user www-data nextcloud-aio-nextcloud php occ status --output=json 2>/dev/null)" \
+     && jq -e '.installed == true and .maintenance == false and .needsDbUpgrade == false' >/dev/null 2>&1 <<<"$status"; then
+    echo "==> Nextcloud $(jq -r '.versionstring // "?"' <<<"$status") läuft"
+    exit 0
+  fi
+  sleep 5
+done
+echo "Nextcloud läuft nach dem Update nicht (Wartungsmodus, ausstehende Datenbank-Aktualisierung oder kein Container)." >&2
+[[ -z "$status" ]] || echo "occ status: $status" >&2
+docker logs --tail 40 nextcloud-aio-nextcloud >&2 || true
+exit 1

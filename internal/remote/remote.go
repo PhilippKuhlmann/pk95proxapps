@@ -42,6 +42,7 @@ type Target struct {
 	Address  string   // host:port
 	HostKeys []string // expected SHA256 fingerprints, as ssh-keygen prints them; none = no check
 	Signer   ssh.Signer
+	Older    []ssh.Signer  // keys of before, tried after Signer
 	Timeout  time.Duration // how long to wait for the container
 	Retry    time.Duration // between two tries
 	Wait     func(why string)
@@ -128,7 +129,7 @@ func connect(ctx context.Context, host string, t Target) (*conn, error) {
 	}
 	stop := context.AfterFunc(ctx, func() { raw.Close() })
 	var foreign error
-	config := &ssh.ClientConfig{User: "root", Auth: []ssh.AuthMethod{ssh.PublicKeys(t.Signer)}, Timeout: dialTimeout,
+	config := &ssh.ClientConfig{User: "root", Auth: []ssh.AuthMethod{ssh.PublicKeys(append([]ssh.Signer{t.Signer}, t.Older...)...)}, Timeout: dialTimeout,
 		HostKeyCallback: func(_ string, _ net.Addr, key ssh.PublicKey) error {
 			foreign = checkHostKey(host, key, t.HostKeys)
 			return foreign

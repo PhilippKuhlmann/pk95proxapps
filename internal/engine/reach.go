@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"crypto/tls"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"net"
@@ -19,6 +20,8 @@ import (
 	"pk95proxapps/internal/proxmox"
 	"pk95proxapps/internal/remote"
 	"pk95proxapps/internal/store"
+
+	"golang.org/x/crypto/ssh"
 )
 
 // What deployments and updates both need to reach a container and the app in it.
@@ -41,14 +44,90 @@ func expected(err error) bool {
 	return errors.As(err, &f) || errors.As(err, &c) || errors.As(err, &u) || errors.As(err, &p) || errors.As(err, &r)
 }
 
-// signIn opens the SSH connection to a container.
-func (e *Engine) signIn(ctx context.Context, ip string, hostKeys []string, timeout time.Duration, wait func(string)) (remote.Machine, error) {
+// signIn opens the SSH connection to the container of a deployment. While a replaced deployer key is kept,
+// it is tried as well, and the container gets the new one.
+func (e *Engine) signIn(ctx context.Context, d *store.Deployment, ip string, hostKeys []string, timeout time.Duration, wait func(string)) (remote.Machine, error) {
 	key, err := e.Key.Signer()
 	if err != nil {
 		return nil, err
 	}
-	return e.SSH(ctx, remote.Target{Address: net.JoinHostPort(ip, "22"), HostKeys: hostKeys, Signer: key, Timeout: timeout,
+	older, err := e.Key.Retired()
+	if err != nil {
+		e.Log.Error("Alte Deployer-Schlüssel", "error", err)
+		older = nil
+	}
+	m, err := e.SSH(ctx, remote.Target{Address: net.JoinHostPort(ip, "22"), HostKeys: hostKeys, Signer: key, Older: older, Timeout: timeout,
 		Retry: e.Config.RetryInterval, Wait: wait})
+	if err == nil && len(older) > 0 {
+		e.switchKey(ctx, m, d, key, older)
+	}
+	return m, err
+}
+
+// keySwitch puts the deployer key into authorized_keys of root and takes the replaced ones out: by the key
+// itself, whatever stands before and after it. Other keys stay.
+const keySwitch = `f=/root/.ssh/authorized_keys
+install -d -m 0700 /root/.ssh
+touch "$f"
+awk -v old="$PK95PROXAPPS_OLD_KEYS" -v new="$PK95PROXAPPS_NEW_KEY" '
+  BEGIN { n = split(old, o, " "); for (i = 1; i <= n; i++) drop[o[i]] = 1; split(new, k, " ") }
+  { for (i = 1; i <= NF; i++) { if ($i in drop) next; if ($i == k[2]) has = 1 } print }
+  END { if (!has) print new }' "$f" > "$f.pk95proxapps"
+chmod 600 "$f.pk95proxapps"
+mv "$f.pk95proxapps" "$f"`
+
+// switchKey moves a container to the deployer key. It is noted on the deployment; once every container has
+// the key, the replaced ones are deleted. When it fails, the old key stays and the next sign-in tries again.
+func (e *Engine) switchKey(ctx context.Context, m remote.Machine, d *store.Deployment, key ssh.Signer, older []ssh.Signer) {
+	var blobs []string
+	for _, s := range older {
+		blobs = append(blobs, base64.StdEncoding.EncodeToString(s.PublicKey().Marshal()))
+	}
+	exit, err := m.Run(ctx, remote.Script{Text: keySwitch, Timeout: time.Minute, Line: func(string) {},
+		Env: scriptEnv(map[string]string{"NEW_KEY": public(key), "OLD_KEYS": strings.Join(blobs, " ")})})
+	if err == nil && exit != 0 {
+		err = fmt.Errorf("Exit-Code %d", exit)
+	}
+	if err == nil {
+		_, err = e.update(ctx, d, "", store.Fields{"result": d.Result.With(doc.Doc{"deployer_key": ssh.FingerprintSHA256(key.PublicKey()),
+			"deployer_key_at": e.Store.Now().Unix()})}, false)
+	}
+	if err != nil {
+		e.Log.Warn("Neuer Deployer-Schlüssel nicht übertragen", "deployment", d.ID, "error", err)
+		return
+	}
+	e.line(ctx, d.ID, 0, "info", "", "Der Container hat jetzt den neuen Deployer-Schlüssel.")
+	e.forgetOldKeys(ctx, ssh.FingerprintSHA256(key.PublicKey()))
+}
+
+// forgetOldKeys deletes the replaced deployer keys when no container may need them any more: every one has the
+// key, and none has a snapshot of an update from before it got it, which a rollback would bring back.
+func (e *Engine) forgetOldKeys(ctx context.Context, current string) {
+	all, _, err := e.Store.Deployments(ctx, store.All, 1, 0)
+	if err != nil {
+		return
+	}
+	for _, d := range all {
+		mayExist := !d.Result.Bool("container_removed") && (d.Status == store.Success || d.Active() || d.Result.Bool("container_created"))
+		if !mayExist {
+			continue
+		}
+		if d.Result.Str("deployer_key") != current {
+			return
+		}
+		since := time.Unix(int64(d.Result.Int("deployer_key_at")), 0)
+		if !d.Result.Has("deployer_key_at") {
+			since = e.Store.Now()
+		}
+		if before, err := e.Store.SnapshotSince(ctx, d.ID, since); err != nil || before {
+			return
+		}
+	}
+	if err := e.Key.Forget(); err != nil {
+		e.Log.Error("Alte Deployer-Schlüssel löschen", "error", err)
+		return
+	}
+	e.Log.Info("Alle Container haben den neuen Deployer-Schlüssel, die alten sind gelöscht.")
 }
 
 // scriptEnv are the variables for a script, also with the prefix from before 1.3 that older catalogs use.
