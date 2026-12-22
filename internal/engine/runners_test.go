@@ -995,6 +995,13 @@ func TestTheAddressFollowsDHCP(t *testing.T) {
 	}
 	v.wantLines(d, "Neue DHCP-Adresse von Container 2053: 192.0.2.77 (vorher 192.0.2.53).")
 
+	// only the container's own network card counts: Docker's bridges have addresses as well
+	v.pve.Set("GET /nodes/pve1/lxc/2053/interfaces", []pvetest.M{{"name": "lo", "inet": "127.0.0.1/8"}, {"name": "docker0", "inet": "198.51.100.1/24"},
+		{"name": "br-1a2b3c", "inet": "198.51.100.129/25"}, {"name": "eth0"}})
+	if err := v.lookForUpdates(ctx, d); err != nil || v.reload(d).IP != "192.0.2.77" {
+		t.Error("Adresse einer Docker-Bridge übernommen:", v.reload(d).IP, err)
+	}
+
 	// no answer: the known address stays
 	v.pve.Set("GET /nodes/pve1/lxc/2053/interfaces", pvetest.Answer{Status: 500, Body: `{"data":null}`})
 	if err := v.lookForUpdates(ctx, d); err != nil || v.reload(d).IP != "192.0.2.77" {
@@ -1047,6 +1054,52 @@ func TestANewKeyReachesTheContainers(t *testing.T) {
 	n := len(m.scripts)
 	if err := v.lookForUpdates(ctx, d); err != nil || len(m.scripts) != n+1 || m.scripts[n].Text == keySwitch {
 		t.Error("ohne alten Schlüssel kein Wechsel mehr", err)
+	}
+}
+
+// The snapshot of an update is taken before the container gets the new key: going back to it brings the old
+// key back. ProxApps notes that, and keeps the old pair while such a snapshot exists.
+func TestARollbackBringsTheOldKeyBack(t *testing.T) {
+	v := setup(t)
+	d, m := v.managed()
+	if _, err := v.Key.Signer(); err != nil { // the pair the container was rolled out with
+		t.Fatal(err)
+	}
+	if err := v.Key.Regenerate(); err != nil {
+		t.Fatal(err)
+	}
+	m.exits = []int{0, 0, 1} // the key, the Debian packages, the app update fails
+	v.pve.Set("POST /nodes/pve1/lxc/2053/snapshot", func(r pvetest.Request) any {
+		v.pve.Task("POST /nodes/pve1/lxc/2053/snapshot/"+r.Body.Get("snapname")+"/rollback", "UPID:pve1:back", "OK")
+		return "UPID:pve1:snap"
+	})
+	r := v.runUpdate(d)
+	if r.Status != store.RolledBack || m.scripts[0].Text != keySwitch {
+		t.Fatal(r.Status, r.Error)
+	}
+	if d = v.reload(d); d.Result.Str("deployer_key") != "" {
+		t.Error("nach dem Rollback gilt der neue Schlüssel noch als übertragen")
+	}
+	if old, _ := v.Key.Retired(); len(old) != 1 {
+		t.Fatal("alter Schlüssel gelöscht, obwohl der Container ihn wieder hat")
+	}
+
+	// moved again, the snapshot from before still keeps the old pair; without it the pair goes
+	m.exits, m.scripts = nil, nil
+	if err := v.lookForUpdates(ctx, d); err != nil || v.reload(d).Result.Str("deployer_key") == "" {
+		t.Fatal(err)
+	}
+	if old, _ := v.Key.Retired(); len(old) != 1 {
+		t.Error("alter Schlüssel gelöscht, obwohl ein Snapshot von vorher da ist")
+	}
+	if err := v.Store.SnapshotGone(ctx, d.ID, r.Snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.lookForUpdates(ctx, d); err != nil {
+		t.Fatal(err)
+	}
+	if old, _ := v.Key.Retired(); len(old) != 0 {
+		t.Error("alter Schlüssel bleibt ohne Grund")
 	}
 }
 

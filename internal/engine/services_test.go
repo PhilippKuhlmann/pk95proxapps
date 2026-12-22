@@ -574,22 +574,28 @@ func TestRemoveWhatIsGoneAlready(t *testing.T) {
 		t.Error("etwas angefasst")
 	}
 
-	// the number belongs to a guest, or the cluster does not answer: it stays
-	for _, guests := range []any{
-		[]pvetest.M{{"vmid": 9002, "node": "pve2", "type": "lxc", "name": "adguard"}},
-		pvetest.Answer{Status: 500, Body: `{"data":null}`},
+	// it stays when the token may not read it (and so sees no guest with the number), when Proxmox has a guest
+	// with the number, or when it cannot say
+	for name, c := range map[string]struct{ config, nextid any }{
+		"refused":   {pvetest.Answer{Status: 403, Body: `{"data":null}`}, "9002"},
+		"taken":     {pvetest.Answer{Status: 500, Body: `{"data":null}`}, pvetest.Answer{Status: 400, Body: `{"data":null,"errors":{"vmid":"VM 9002 already exists"}}`}},
+		"no answer": {pvetest.Answer{Status: 500, Body: `{"data":null}`}, pvetest.Answer{Status: 500, Body: `{"data":null}`}},
 	} {
 		d := v.deployment(9002, pvetest.Finished())
-		v.pve.Set("GET "+lxcPath(d)+"/config", pvetest.Answer{Status: 500, Body: `{"data":null}`})
-		v.pve.Set("GET /cluster/resources", guests)
+		v.pve.Set("GET "+lxcPath(d)+"/config", c.config)
+		v.pve.Set("GET /cluster/resources", []pvetest.M{})
+		v.pve.Set("GET /cluster/nextid", c.nextid)
 		if err := v.Remove(ctx, d.ID); err != nil {
 			t.Fatal(err)
 		}
 		if err := v.Jobs.RunAll(ctx); err != nil {
 			t.Fatal(err)
 		}
-		if d = v.reload(d); d.Status != store.Success || d.Result.Str("removal_error") == "" {
-			t.Errorf("%v: %+v", guests, d)
+		if d = v.reload(d); d.Status != store.Success || d.Result.Str("removal_error") == "" || d.Result.Bool("container_removed") {
+			t.Errorf("%s: %+v", name, d)
+		}
+		if _, err := v.Store.DB.Exec(`DELETE FROM deployments WHERE id = ?`, d.ID); err != nil {
+			t.Fatal(err)
 		}
 	}
 }
@@ -702,6 +708,31 @@ func TestRollback(t *testing.T) {
 }
 
 // ---- start -----------------------------------------------------------------------------------
+
+// Back long after an update was interrupted, the app may have been used since: no automatic rollback then.
+func TestRecoverLongAfterAnUpdate(t *testing.T) {
+	for wait, want := range map[time.Duration]int{20 * time.Minute: 1, 2 * time.Hour: 0} {
+		v := setup(t)
+		start := time.Date(2026, 12, 19, 3, 0, 0, 0, time.UTC)
+		v.Store.SetClock(func() time.Time { return start })
+		d := v.deployment(9004, pvetest.Finished())
+		run := pvetest.Run(t, v.Store, d.ID, store.Fields{"status": store.Running, "step": "u_app", "snapshot": "pk95proxapps_upd_1", "snapshot_exists": true})
+		// the app update still printed a line ten minutes later
+		v.Store.SetClock(func() time.Time { return start.Add(10 * time.Minute) })
+		v.line(ctx, d.ID, run.ID, "out", "u_app", "noch dabei")
+		v.Store.SetClock(func() time.Time { return start.Add(10*time.Minute + wait) })
+		if err := v.Recover(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if q := v.queued("RollbackUpdate"); len(q) != want {
+			t.Error(wait, q)
+		}
+		if want == 0 {
+			v.wantLines(d, "Kein automatischer Rollback: Das Update wurde vor mehr als 30 Minuten unterbrochen, die App kann seitdem "+
+				"benutzt worden sein. Snapshot pk95proxapps_upd_1 steht für einen Rollback von Hand bereit.")
+		}
+	}
+}
 
 func TestRecover(t *testing.T) {
 	v := setup(t)

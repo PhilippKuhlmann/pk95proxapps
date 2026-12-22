@@ -128,7 +128,7 @@ func (e *Engine) updateGivenUp(ctx context.Context, j jobs.Job, cause error) {
 		err = e.endRun(ctx, r, store.Fields{"status": store.Failed, "error": cut(why, 2000)})
 		e.line(ctx, d.ID, r.ID, "error", step, why)
 		if err == nil {
-			e.rollBackHalfway(ctx, r, step)
+			e.rollBackHalfway(ctx, r, step, time.Time{})
 		}
 	}
 	if err != nil {
@@ -139,10 +139,21 @@ func (e *Engine) updateGivenUp(ctx context.Context, j jobs.Job, cause error) {
 // halfway are the steps in which an update changes the container: ended there, it may be half updated.
 var halfway = []string{"u_os", "u_app", "u_verify"}
 
+// rollbackWindow is how long after the last sign of an interrupted update the way back is still automatic:
+// later the app may have been used since, and what was entered would be lost.
+const rollbackWindow = 30 * time.Minute
+
 // rollBackHalfway queues the way back to the snapshot for an update that ended halfway, because its time
-// was up or the program ended, when the settings want failed updates rolled back.
-func (e *Engine) rollBackHalfway(ctx context.Context, r *store.Run, step string) {
+// was up or the program ended, when the settings want failed updates rolled back. seen is the last sign of
+// an update the program ended in; zero when it gave up the update itself.
+func (e *Engine) rollBackHalfway(ctx context.Context, r *store.Run, step string, seen time.Time) {
 	if r.Snapshot == "" || !r.SnapshotExists || !slices.Contains(halfway, step) {
+		return
+	}
+	if !seen.IsZero() && e.Store.Now().Sub(seen) > rollbackWindow {
+		e.line(ctx, r.DeploymentID, r.ID, "info", step, fmt.Sprintf("Kein automatischer Rollback: Das Update wurde vor mehr als %d Minuten "+
+			"unterbrochen, die App kann seitdem benutzt worden sein. Snapshot %s steht für einen Rollback von Hand bereit.",
+			int(rollbackWindow.Minutes()), r.Snapshot))
 		return
 	}
 	v, err := e.Store.Settings(ctx)
@@ -185,24 +196,32 @@ func (e *Engine) reachable(ctx context.Context, d *store.Deployment, timeout tim
 	return c, nil
 }
 
+// ownAddress is the IPv4 address of the container's own network card, the one of net0 (eth0 unless it says
+// otherwise); "" while it has none. Bridges of Docker in the container have addresses as well.
+func ownAddress(ctx context.Context, c *proxmox.Client, node string, vmid int) (string, error) {
+	config, err := c.LXCConfig(ctx, node, vmid)
+	if err != nil {
+		return "", err
+	}
+	name := cmp.Or(proxmox.ParseKV(config.Str("net0"))["name"], "eth0")
+	list, err := c.LXCInterfaces(ctx, node, vmid)
+	for _, i := range list {
+		if i.Name == name {
+			ip, _, _ := strings.Cut(i.Inet, "/")
+			return ip, nil
+		}
+	}
+	return "", err
+}
+
 // followDHCP takes the address a container with DHCP has now: it may have got another one since it was
 // rolled out. Without an answer the known address stays.
 func (e *Engine) followDHCP(ctx context.Context, c *proxmox.Client, d *store.Deployment) error {
 	if net := d.Spec.Sub("net"); net.Str("mode") == "static" && net.Str("ip") != "" {
 		return nil
 	}
-	list, err := c.LXCInterfaces(ctx, d.Node, d.VMID)
-	if err != nil {
-		return nil
-	}
-	ip := ""
-	for _, i := range list {
-		if ip, _, _ = strings.Cut(i.Inet, "/"); i.Name != "lo" && ip != "" {
-			break
-		}
-		ip = ""
-	}
-	if ip == "" || ip == d.IP {
+	ip, err := ownAddress(ctx, c, d.Node, d.VMID)
+	if err != nil || ip == "" || ip == d.IP {
 		return nil
 	}
 	old := d.IP
@@ -466,6 +485,10 @@ func (u *updateRun) rollback(ctx context.Context) error {
 	res, err := u.client.Wait(ctx, upid, snapshotLimit, func(l string) { u.log(ctx, "task", l) })
 	if err == nil && !res.OK {
 		err = fail("%s", res.Exit)
+	}
+	if err == nil && u.d.Result.Has("deployer_key") {
+		// authorized_keys is that of the snapshot again: the next sign-in moves the container to the key once more
+		_, err = u.Engine.update(ctx, u.d, "", store.Fields{"result": u.d.Result.With(doc.Doc{"deployer_key": nil, "deployer_key_at": nil})}, false)
 	}
 	return err
 }

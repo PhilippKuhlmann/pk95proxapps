@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"regexp"
 	"slices"
@@ -472,7 +473,7 @@ func (e *Engine) remove(ctx context.Context, d *store.Deployment) error {
 		return err
 	}
 	if err := mustOwn(ctx, c, d); err != nil {
-		if _, unread := c.LXCConfig(ctx, d.Node, d.VMID); unread != nil && gone(ctx, c, d) {
+		if _, unread := c.LXCConfig(ctx, d.Node, d.VMID); unread != nil && gone(ctx, c, d, unread) {
 			e.line(ctx, d.ID, 0, "info", "r_check", fmt.Sprintf("Container %d gibt es auf Proxmox nicht mehr.", d.VMID))
 			begin("r_cleanup", "Gebe VMID und IP frei …")
 			return e.removed(ctx, d, "Als entfernt vermerkt.")
@@ -520,11 +521,17 @@ func (e *Engine) removed(ctx context.Context, d *store.Deployment, message strin
 	return nil
 }
 
-// gone says whether the container of a deployment, whose config cannot be read, was deleted in Proxmox: no
-// guest of the cluster has its number any more. When the cluster cannot say, it is not gone.
-func gone(ctx context.Context, c *proxmox.Client, d *store.Deployment) bool {
-	guests, err := c.Guests(ctx)
-	return err == nil && !slices.ContainsFunc(guests, func(g proxmox.Guest) bool { return g.VMID == d.VMID })
+// gone says whether the container of a deployment, whose config cannot be read, was deleted in Proxmox. A
+// refusal says nothing: the token may only have lost its rights, and then the guest is missing from every list
+// as well. So Proxmox itself has to call the number free: /cluster/nextid looks at all guests, whatever the
+// rights of the token. When it cannot say, the container is not gone.
+func gone(ctx context.Context, c *proxmox.Client, d *store.Deployment, unread error) bool {
+	var refused *proxmox.Error
+	if errors.As(unread, &refused) && (refused.Status == http.StatusUnauthorized || refused.Status == http.StatusForbidden) {
+		return false
+	}
+	free, err := c.VMIDFree(ctx, d.VMID)
+	return err == nil && free
 }
 
 // ---- jobs ------------------------------------------------------------------------------------
@@ -602,6 +609,10 @@ func (e *Engine) Recover(ctx context.Context) error {
 		return err
 	}
 	for _, r := range runs {
+		seen, err := e.Store.RunLastSeen(ctx, r.ID) // before the end changes it
+		if err != nil {
+			return err
+		}
 		why := updateInterrupted
 		if r.Snapshot != "" && r.SnapshotExists {
 			why += fmt.Sprintf(" Snapshot %s steht für einen Rollback bereit.", r.Snapshot)
@@ -610,7 +621,7 @@ func (e *Engine) Recover(ctx context.Context) error {
 			return err
 		}
 		e.line(ctx, r.DeploymentID, r.ID, "error", r.Step, why)
-		e.rollBackHalfway(ctx, r, r.Step)
+		e.rollBackHalfway(ctx, r, r.Step, seen)
 	}
 	return nil
 }

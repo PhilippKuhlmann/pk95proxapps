@@ -8,6 +8,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"pk95proxapps/internal/doc"
@@ -421,6 +422,25 @@ type Run struct {
 }
 
 func (r *Run) Active() bool { return r.Status == Queued || r.Status == Running }
+
+// RunLastSeen is when a run last changed or wrote a line of its log.
+func (s *Store) RunLastSeen(ctx context.Context, id int64) (time.Time, error) {
+	var run, line Time
+	err := s.DB.QueryRowContext(ctx, `SELECT r.updated_at, (SELECT max(l.created_at) FROM deployment_logs l WHERE l.update_run_id = r.id)
+		FROM update_runs r WHERE r.id = ?`, id).Scan(&run, &line)
+	if line.After(run.Time) {
+		return line.Time, err
+	}
+	return run.Time, err
+}
+
+// SnapshotSince says whether an update left a snapshot of the deployment, taken before t (or in the same
+// second), that still exists.
+func (s *Store) SnapshotSince(ctx context.Context, deployment int64, t time.Time) (yes bool, err error) {
+	err = s.DB.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM update_runs WHERE deployment_id = ? AND snapshot_exists = 1 AND created_at <= ?)`,
+		deployment, DBTime(t)).Scan(&yes)
+	return yes, err
+}
 
 const runColumns = `SELECT id, deployment_id, status, trigger, coalesce(step, ''), coalesce(snapshot, ''), snapshot_exists, coalesce(from_version, ''),
 	coalesce(to_version, ''), os_packages, coalesce(error, ''), created_at, started_at, finished_at FROM update_runs `

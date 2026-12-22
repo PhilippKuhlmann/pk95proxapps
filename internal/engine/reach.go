@@ -89,7 +89,8 @@ func (e *Engine) switchKey(ctx context.Context, m remote.Machine, d *store.Deplo
 		err = fmt.Errorf("Exit-Code %d", exit)
 	}
 	if err == nil {
-		_, err = e.update(ctx, d, "", store.Fields{"result": d.Result.With(doc.Doc{"deployer_key": ssh.FingerprintSHA256(key.PublicKey())})}, false)
+		_, err = e.update(ctx, d, "", store.Fields{"result": d.Result.With(doc.Doc{"deployer_key": ssh.FingerprintSHA256(key.PublicKey()),
+			"deployer_key_at": e.Store.Now().Unix()})}, false)
 	}
 	if err != nil {
 		e.Log.Warn("Neuer Deployer-Schlüssel nicht übertragen", "deployment", d.ID, "error", err)
@@ -99,7 +100,8 @@ func (e *Engine) switchKey(ctx context.Context, m remote.Machine, d *store.Deplo
 	e.forgetOldKeys(ctx, ssh.FingerprintSHA256(key.PublicKey()))
 }
 
-// forgetOldKeys deletes the replaced deployer keys when no container may need them any more.
+// forgetOldKeys deletes the replaced deployer keys when no container may need them any more: every one has the
+// key, and none has a snapshot of an update from before it got it, which a rollback would bring back.
 func (e *Engine) forgetOldKeys(ctx context.Context, current string) {
 	all, _, err := e.Store.Deployments(ctx, store.All, 1, 0)
 	if err != nil {
@@ -107,7 +109,17 @@ func (e *Engine) forgetOldKeys(ctx context.Context, current string) {
 	}
 	for _, d := range all {
 		mayExist := !d.Result.Bool("container_removed") && (d.Status == store.Success || d.Active() || d.Result.Bool("container_created"))
-		if mayExist && d.Result.Str("deployer_key") != current {
+		if !mayExist {
+			continue
+		}
+		if d.Result.Str("deployer_key") != current {
+			return
+		}
+		since := time.Unix(int64(d.Result.Int("deployer_key_at")), 0)
+		if !d.Result.Has("deployer_key_at") {
+			since = e.Store.Now()
+		}
+		if before, err := e.Store.SnapshotSince(ctx, d.ID, since); err != nil || before {
 			return
 		}
 	}

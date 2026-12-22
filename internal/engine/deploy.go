@@ -488,12 +488,9 @@ func (r *deployment) dhcp(ctx context.Context) (string, error) {
 		return "", err
 	}
 	for until := time.Now().Add(timeout); time.Now().Before(until); {
-		list, _ := r.client.LXCInterfaces(ctx, r.d.Node, r.d.VMID) // not ready yet
-		for _, i := range list {
-			if ip, _, _ := strings.Cut(i.Inet, "/"); i.Name != "lo" && ip != "" {
-				r.log(ctx, "info", "DHCP-Adresse erhalten: "+ip)
-				return ip, nil
-			}
+		if ip, _ := ownAddress(ctx, r.client, r.d.Node, r.d.VMID); ip != "" { // an error: not ready yet
+			r.log(ctx, "info", "DHCP-Adresse erhalten: "+ip)
+			return ip, nil
 		}
 		if err := r.pause(ctx); err != nil {
 			return "", err
