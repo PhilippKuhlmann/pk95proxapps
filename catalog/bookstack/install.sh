@@ -75,7 +75,9 @@ umask 077
     echo "LDAP_BASE_DN=${LDAP_BASE_DN}"
     echo "LDAP_DN=${LDAP_BIND_DN:-false}"
     echo "LDAP_PASS=${LDAP_BIND_PASS:-false}"
-    echo "LDAP_USER_FILTER=${LDAP_USER_FILTER:-(&(sAMAccountName={user}))}"
+    # In a default after ":-" the first "}" ends the expansion: keep the filter in a variable.
+    default_filter='(&(sAMAccountName={user}))'
+    echo "LDAP_USER_FILTER=${LDAP_USER_FILTER:-$default_filter}"
     echo "LDAP_VERSION=3"
     echo "LDAP_ID_ATTRIBUTE=BIN;objectGUID"
     echo "LDAP_EMAIL_ATTRIBUTE=mail"

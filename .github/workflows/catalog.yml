@@ -28,6 +28,7 @@ jobs:
       - run: shellcheck --version && shellcheck -s bash -S error catalog/*/install.sh catalog/*/update.sh .github/scripts/*.sh
       # authentik must step through the release lines one at a time.
       - run: .github/scripts/test-authentik-lines.sh
+      - run: .github/scripts/test-bookstack-filter.sh
 
   smoke:
     needs: shellcheck
@@ -62,11 +63,21 @@ jobs:
               sudo test ! -e /opt/authentik/bootstrap.env
               sudo docker exec authentik-worker ak shell -c "import sys; from authentik.core.models import User; sys.exit(0 if User.objects.get(username='akadmin').check_password('$ADMIN_PASS') else 1)"
           - app: bookstack
+            # With LDAP (the default filter of app.yaml): the sign-in page shows without reaching a server.
             params: |
               APP_URL=http://127.0.0.1:6875
+              LDAP_ENABLED=1
             check: |
               curl -sf -o "$RUNNER_TEMP/login.html" http://127.0.0.1:6875/login && grep -qi bookstack "$RUNNER_TEMP/login.html"
               grep -q '^PK95PROXAPPS_VAR:ACCESS_URL=http://127.0.0.1:6875/$' "$RUNNER_TEMP/install.log"
+              sudo grep -qx 'LDAP_USER_FILTER=(&(sAMAccountName={user}))' /opt/bookstack/bookstack.env
+            # The filter as 2.0.0 wrote it: update.sh repairs it.
+            before_update: |
+              sudo sed -i 's/^LDAP_USER_FILTER=.*$/&))}/' /opt/bookstack/bookstack.env
+              sudo grep -qx 'LDAP_USER_FILTER=(&(sAMAccountName={user}))))}' /opt/bookstack/bookstack.env
+            after_update: |
+              sudo grep -qx 'LDAP_USER_FILTER=(&(sAMAccountName={user}))' /opt/bookstack/bookstack.env
+              test "$(sudo docker exec bookstack printenv LDAP_USER_FILTER)" = '(&(sAMAccountName={user}))'
           - app: forgejo
             params: |
               ADMIN_EMAIL=ci@example.com
@@ -127,6 +138,9 @@ jobs:
           v="$(sudo bash -c "$cmd")"
           echo "Installiert: $v"
           test -n "$v"
+      - name: Before the update
+        if: matrix.before_update
+        run: ${{ matrix.before_update }}
       - name: update.sh
         run: sudo .github/scripts/catalog-run.sh "$RUNNER_TEMP/env" "catalog/${{ matrix.app }}/update.sh"
       - name: Healthcheck after the update

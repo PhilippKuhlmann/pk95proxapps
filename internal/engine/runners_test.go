@@ -766,6 +766,41 @@ func TestUpdateThatFailsGoesBack(t *testing.T) {
 	}
 }
 
+// Old snapshots are only tidied up after the update worked: when that fails, the update stays.
+func TestUpdateKeepsWorkingWhenTidyingUpFails(t *testing.T) {
+	for name, prepare := range map[string]func(*env){
+		"list": func(v *env) {
+			v.pve.Set("GET /nodes/pve1/lxc/2053/snapshot", pvetest.Answer{Status: 500, Body: `{"data":null}`})
+		},
+		"delete": func(v *env) {
+			v.pve.Set("DELETE /nodes/pve1/lxc/2053/snapshot/proxapps_upd_20260101_000000", pvetest.Answer{Status: 500, Body: `{"data":null}`})
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			v := setup(t)
+			d, _ := v.managed()
+			v.pve.Set("GET /nodes/pve1/lxc/2053/snapshot", []pvetest.M{{"name": "current"}, {"name": "proxapps_upd_20260101_000000"},
+				{"name": "proxapps_upd_20260201_000000"}, {"name": "proxapps_upd_20260301_000000"}, {"name": "proxapps_upd_20260401_000000"}})
+			v.pve.Set("POST /nodes/pve1/lxc/2053/snapshot", func(r pvetest.Request) any {
+				v.pve.Task("POST /nodes/pve1/lxc/2053/snapshot/"+r.Body.Get("snapname")+"/rollback", "UPID:pve1:back", "OK")
+				return "UPID:pve1:snap"
+			})
+			prepare(v)
+			r := v.runUpdate(d)
+			if r.Status != store.Success || r.Error != "" || !r.SnapshotExists || r.ToVersion != "v0.107.81" {
+				t.Errorf("%+v\n%s", r, strings.Join(v.messages(d), "\n"))
+			}
+			if back := v.pve.Calls("POST /nodes/pve1/lxc/2053/snapshot/" + r.Snapshot); len(back) != 0 {
+				t.Error("zurückgerollt:", back)
+			}
+			v.wantLines(d, "✔ Update abgeschlossen – AdGuard Home v0.107.81.")
+			if !slices.ContainsFunc(v.messages(d), func(l string) bool { return strings.HasPrefix(l, "Alte Snapshots konnten nicht aufgeräumt werden: ") }) {
+				t.Error(v.messages(d))
+			}
+		})
+	}
+}
+
 func TestUpdateWithoutSnapshot(t *testing.T) {
 	v := setup(t)
 	d, m := v.managed()
