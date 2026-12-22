@@ -201,8 +201,12 @@ func (u *updateRun) update(ctx context.Context) error {
 	if err := u.begin(ctx, "u_cleanup"); err != nil {
 		return err
 	}
+	// The update worked: old snapshots that cannot go now are no reason to undo it.
 	if err := u.prune(ctx, max(1, v.KeepSnapshots)); err != nil {
-		return err
+		if ctx.Err() != nil {
+			return err
+		}
+		u.log(ctx, "error", "Alte Snapshots konnten nicht aufgeräumt werden: "+remote.Mask(upstream(err).Error(), u.hide))
 	}
 	if err := u.lookForUpdates(ctx, d); err != nil {
 		if ctx.Err() != nil {
