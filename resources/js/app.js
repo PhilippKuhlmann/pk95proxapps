@@ -45,8 +45,8 @@ document.addEventListener('livewire:init', () => {
 // then notes "disabled" as its state from before. When the request fails, Livewire unlocks the form and the loading
 // state puts "disabled" back: the button stays locked for good (on success the new HTML replaces it). So the state
 // of every field is noted before Livewire locks it, and given back once a request without success has finished.
+// Nothing is sent again by itself: after signing in again the user clicks once more.
 let locked = null; // { form, fields: [[element, disabled, readonly]] }
-let resend = null; // the form to send once more after signing in again
 document.addEventListener('submit', (e) => {
     const form = e.target;
     if (!form.closest?.('main')) return;
@@ -65,9 +65,8 @@ document.addEventListener('livewire:init', () => {
         if (!state) return;
         locked = null;
         let failed = false;
-        onError(() => { failed = true; resend = state.form; });
+        onError(() => { failed = true; });
         onFailure(() => { failed = true; });
-        onSuccess(() => { resend = null; });
         onFinish(() => { if (failed) setTimeout(() => unlock(state), 0); }); // after Livewire's own undoing
     });
 });
@@ -137,13 +136,8 @@ document.addEventListener('livewire:init', () => {
                 checking = false;
                 if (fresh) {
                     document.querySelector('[data-logged-out]')?.remove();
-                    const form = resend;
-                    resend = null;
-                    if (form?.isConnected) {
-                        setTimeout(() => form.requestSubmit(), 50); // the save that failed, now with the new token
-                    } else if (Date.now() - renewed > 5000) {
-                        window.pk95ui.toast('success', 'Wieder angemeldet. Bitte noch einmal ausführen.');
-                    }
+                    // nothing is sent again by itself: only what somebody clicks goes to the server
+                    if (Date.now() - renewed > 5000) window.pk95ui.toast('success', 'Wieder angemeldet. Bitte noch einmal ausführen.');
                     renewed = Date.now();
                 } else if (unsaved()) {
                     loggedOut();
