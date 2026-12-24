@@ -93,7 +93,7 @@
 .pk-stack { display: grid; align-content: start; gap: var(--pk-space-3); min-width: 0; }
 .pk-stack > * { min-width: 0; }
 /* Aufzählung in einer Karte oder einem Hinweis */
-.pk-bullets { display: grid; gap: var(--pk-space-1); padding-left: 20px; list-style: disc; }
+.pk-bullets { display: grid; gap: var(--pk-space-1); padding-left: 20px; list-style: disc; overflow-wrap: anywhere; }
 .pk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--pk-min, 320px)), 1fr)); gap: var(--pk-space-3); }
 .pk-grid > * { min-width: 0; }
 /* Mindestbreite je Karte als Klasse, für Apps ohne style-Attribute (strenge CSP) */
@@ -172,7 +172,7 @@ button.pk-stat:not(:disabled) { cursor: pointer; }
 .pk-outlook__card > .pk-icon { color: var(--pk-muted); }
 .pk-outlook__card:is(.pk-outlook__card--yellow, .pk-outlook__card--red) > .pk-icon { color: var(--pk-tone); }
 .pk-outlook__card > span { flex: 1; min-width: 0; line-height: 1.4; }
-.pk-outlook__card :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-outlook__card :is(b, small) { position: relative; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pk-outlook__card b { color: var(--pk-tone); font-size: 15px; font-weight: 600; }
 .pk-outlook__card :is(small, i) { color: var(--pk-muted); font-size: var(--pk-text-small); font-style: normal; font-weight: 400; }
 @media (max-width: 640px) {
@@ -407,7 +407,7 @@ textarea.pk-input { display: block; min-height: 84px; max-height: 50dvh; resize:
 .pk-combo > select, .pk-date > input[aria-hidden] { position: absolute; inset: auto 0 0; width: 100%; height: 1px; min-height: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
 .pk-combo__button { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; cursor: pointer; }
 .pk-combo__button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pk-combo__button > .empty { color: var(--pk-muted); }
+.pk-combo__button > .empty { color: light-dark(var(--pk-muted), #b3bac5); }
 .pk-combo__button .pk-icon { width: 16px; height: 16px; stroke-width: 2; color: var(--pk-muted); }
 /* Aufklappendes Fenster an einem Feld: Dropdown, Kalender, Uhrzeit */
 .pk-popup { position: fixed; inset: auto; z-index: 70; flex-direction: column; margin: 0; padding: 0; border: 1px solid var(--pk-line); border-radius: var(--pk-radius); background: var(--pk-panel); color: var(--pk-ink); font: 400 var(--pk-text)/1.5 var(--pk-font); box-shadow: var(--pk-shadow-menu); overflow: hidden; }
@@ -503,6 +503,8 @@ textarea.pk-input { display: block; min-height: 84px; max-height: 50dvh; resize:
 .pk-order { list-style: none; margin: 0; padding: 0; border: 1px solid var(--pk-line); border-radius: var(--pk-radius); }
 .pk-order > li { display: flex; align-items: center; justify-content: space-between; gap: var(--pk-space-3); padding: var(--pk-space-2) var(--pk-space-3); }
 .pk-order > li + li { border-top: 1px solid var(--pk-line-soft); }
+/* sehr schmale Handys: Knöpfe unter den Text statt über den Rand */
+@media (max-width: 374px) { .pk-setting:has(.pk-btn), .pk-order > li { flex-wrap: wrap; gap: var(--pk-space-2); } }
 .pk-order__pos:not(:empty) { margin-right: 6px; color: var(--pk-muted); }
 
 /* ---- Umschalter und Reiter ---- */
