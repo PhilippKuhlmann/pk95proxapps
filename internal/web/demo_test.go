@@ -68,8 +68,9 @@ func (b *browser) stored() string {
 
 func TestDemoShowsItsSamples(t *testing.T) {
 	b := start(t, map[string]string{"PK95_DEMO": "yes"})
-	if _, body := b.get("/login"); !strings.Contains(body, "data-demo-login") || !strings.Contains(body, demo.Password) {
-		t.Error("die Anmeldeseite nennt den Zugang nicht")
+	if _, body := b.get("/login"); !strings.Contains(body, "data-demo-login") || !strings.Contains(body, "<dd>"+demo.Password+"</dd>") ||
+		!strings.Contains(body, `value="`+demo.User+`"`) || !strings.Contains(body, `value="`+demo.Password+`"`) {
+		t.Error("die Anmeldeseite nennt den Zugang nicht oder füllt die Felder nicht aus")
 	}
 	b.leads(b.login(demo.User, demo.Password), "/")
 	for _, path := range []string{"/", "/apps", "/apps/vaultwarden", "/deployments", page(1), page(6), page(7), "/updates", "/settings", "/connections", "/connections/1/edit", "/settings/profiles/2/edit", "/profile"} {

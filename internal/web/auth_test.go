@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"pk95proxapps/internal/demo"
 	"pk95proxapps/internal/laravel"
 	"pk95proxapps/internal/store"
 )
@@ -185,8 +186,8 @@ func TestSigningInAndOut(t *testing.T) {
 			t.Errorf("auf der Anmeldeseite fehlt %q", want)
 		}
 	}
-	if strings.Contains(body, "Demo-Modus") {
-		t.Error("Hinweis der Demo")
+	if strings.Contains(body, "data-demo-login") || strings.Contains(body, demo.Password) || strings.Contains(body, `value="`+demo.User+`"`) {
+		t.Error("Zugang der Demo außerhalb der Demo")
 	}
 	b.leads(b.login("admin", password), "/settings")
 	if b.cookie(sessionCookie) == before {

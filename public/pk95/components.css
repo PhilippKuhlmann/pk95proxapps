@@ -394,7 +394,11 @@ textarea.pk-input { display: block; min-height: 84px; max-height: 50dvh; resize:
 /* ---- Hinweis, leer, lädt ---- */
 .pk-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pk-space-3); padding: 14px 16px; border: 1px solid var(--pk-blue-line); border-radius: var(--pk-radius-panel); background: var(--pk-blue-soft); color: var(--pk-blue-ink); }
 .pk-note > div:first-child { flex: 1; min-width: min(100%, 240px); }
-.pk-note b { display: block; }
+/* Nur der Titel am Anfang steht allein in der Zeile, fette Wörter im Satz bleiben im Satz. */
+.pk-note b:where(:first-child) { display: block; }
+/* Angaben im Hinweis untereinander, zum Beispiel die Zugangsdaten einer Demo */
+.pk-note__list { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 4px 12px; margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--pk-blue-line); }
+.pk-note__list dd { margin: 0; font-family: var(--pk-mono); font-variant-ligatures: none; font-weight: 600; white-space: nowrap; overflow-x: auto; user-select: all; }
 .pk-note--green { border-color: var(--pk-green-line); background: var(--pk-green-soft); color: var(--pk-green-ink); }
 .pk-note--yellow { border-color: var(--pk-yellow-line); background: var(--pk-yellow-soft); color: var(--pk-yellow-ink); }
 .pk-note--red { border-color: var(--pk-red-line); background: var(--pk-red-soft); color: var(--pk-red-ink); }

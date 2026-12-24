@@ -10,20 +10,26 @@ templ loginPage(p ui.Page, f loginForm) {
 		@ui.Sheet(p, "Anmeldung", "Apps als Debian-LXC auf Proxmox VE ausrollen.") {
 			@ui.FieldError("username", "mb-0", true)
 			if f.Demo {
-				<div class="pk-note pk-note--slim" data-demo-login>
-					@ui.Icon(ui.I{Name: "info"})
-					<div>Demo-Modus: Benutzer <strong>{ demo.User }</strong>, Passwort <strong>{ demo.Password }</strong></div>
+				<div class="pk-note" role="note" data-demo-login>
+					<div>
+						<b>Demo</b>Alle Daten sind Beispieldaten. Die Felder sind schon ausgefüllt.
+						<dl class="pk-note__list"><dt>Benutzer</dt><dd>{ demo.User }</dd><dt>Passwort</dt><dd>{ demo.Password }</dd></dl>
+					</div>
 				</div>
 			}
 			<form method="POST" action="/login">
 				<input type="hidden" name="_token" value={ p.CSRF }/>
 				<div class="pk-field">
 					@ui.Label("Benutzername", "username", false)
-					@ui.Input(ui.In{Field: "username", Attrs: ui.A{"id": "username", "name": "username", "type": "text", "value": f.Username, "autocomplete": "username", "required": true, "autofocus": true}})
+					@ui.Input(ui.In{Field: "username", Attrs: ui.A{"id": "username", "name": "username", "type": "text", "value": ui.When(f.Demo && f.Username == "", demo.User, f.Username), "autocomplete": "username", "required": true, "autofocus": true}})
 				</div>
 				<div class="pk-field">
 					@ui.Label("Passwort", "password", false)
-					@ui.Password("password", "password", "current-password")
+					if f.Demo {
+						@ui.PasswordWith("password", "password", "current-password", ui.A{"value": demo.Password})
+					} else {
+						@ui.Password("password", "password", "current-password")
+					}
 				</div>
 				<label class="pk-check"><input id="remember_me" type="checkbox" name="remember"/><span>Angemeldet bleiben</span></label>
 				@ui.Button(ui.B{Size: "blatt", Label: "Anmelden"})

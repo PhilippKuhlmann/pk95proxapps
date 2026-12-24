@@ -98,8 +98,13 @@ templ pick(i In) {
 
 // Password is a password field with an eye to show it.
 templ Password(id, name, autocomplete string) {
+	@PasswordWith(id, name, autocomplete, nil)
+}
+
+// PasswordWith is Password with more attributes, as a value the demo fills in.
+templ PasswordWith(id, name, autocomplete string, more A) {
 	<div class="pk-inputwrap">
-		@Input(In{Field: name, Attrs: A{"id": id, "name": name, "type": "password", "autocomplete": autocomplete, "required": true}})
+		@Input(In{Field: name, Attrs: With(A{"id": id, "name": name, "type": "password", "autocomplete": autocomplete, "required": true}, more)})
 		@eye()
 	</div>
 }
