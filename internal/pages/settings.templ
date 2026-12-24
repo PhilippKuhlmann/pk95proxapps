@@ -24,7 +24,11 @@ templ settingsView(p *settings) {
 					<table class="pk-table pk-table--stack">
 						<thead>
 							<tr>
-								@columns("Name", "Netz", "Bridge / VLAN", "Gateway", "IP-Pool", "VMID-Muster", "Firewall")
+								@columns("Name", "Netz", "Bridge / VLAN")
+								<th scope="col" class="pk-col-1280">Gateway</th>
+								<th scope="col" class="pk-col-800">IP-Pool</th>
+								<th scope="col" class="pk-col-1280">VMID-Muster</th>
+								<th scope="col" class="pk-col-800">Firewall</th>
 								<th scope="col"><span class="sr-only">Aktionen</span></th>
 							</tr>
 						</thead>
@@ -108,32 +112,48 @@ templ ownKey(p *settings) {
 templ profileRow(p *settings, n *profile) {
 	<tr wire:key={ fmt.Sprint("prof-", n.ID) }>
 		<td>
-			<a href={ templ.URL(p.to("profile-form", "id", n.ID)) } class="hover:text-blue-text">{ n.Name }</a>
+			<a href={ templ.URL(p.to("profile-form", "id", n.ID)) } class="pk-break--any hover:text-blue-text">{ n.Name }</a>
 			if n.Default {
 				<span class="pk-tag ml-1">Standard</span>
 			}
+			if n.Pattern != "" {
+				<div class="pk-alt-1280 mt-0.5 text-xs text-muted">VMID-Muster <span class="font-mono">{ n.Pattern }</span></div>
+			}
 		</td>
-		<td data-label="Netz" class="pk-mono">{ n.CIDR }</td>
+		<td data-label="Netz" class="pk-mono">
+			<span class="pk-nowrap">{ n.CIDR }</span>
+			if n.Gateway != "" {
+				<div class="pk-alt-1280 mt-0.5 font-sans text-xs text-muted">Gateway <span class="pk-nowrap font-mono">{ n.Gateway }</span></div>
+			}
+			<div class="pk-alt-800 mt-0.5 font-sans text-xs text-muted">
+				if n.PoolStart != "" || n.PoolEnd != "" {
+					Pool <span class="pk-nowrap font-mono">{ cmp.Or(n.PoolStart, "…") }</span> – <span class="pk-nowrap font-mono">{ cmp.Or(n.PoolEnd, "…") }</span>
+				} else {
+					Pool: ganzes Netz
+				}
+				· Firewall { ui.When(n.Firewall, "an", "aus") }
+			</div>
+		</td>
 		<td data-label="Bridge / VLAN" class="pk-mono">
 			{ n.Bridge }
 			if n.VLAN != "" {
 				· { string(n.VLAN) }
 			}
 		</td>
-		<td data-label="Gateway" class="pk-mono">
+		<td data-label="Gateway" class="pk-col-1280 pk-mono pk-nowrap">
 			@orDash(n.Gateway)
 		</td>
-		<td data-label="IP-Pool" class="pk-mono">
+		<td data-label="IP-Pool" class="pk-col-800 pk-mono">
 			if n.PoolStart != "" || n.PoolEnd != "" {
 				{ cmp.Or(n.PoolStart, "…") } – { cmp.Or(n.PoolEnd, "…") }
 			} else {
 				<span class={ softText }>ganzes Netz</span>
 			}
 		</td>
-		<td data-label="VMID-Muster" class="pk-mono">
+		<td data-label="VMID-Muster" class="pk-col-1280 pk-mono">
 			@orDash(n.Pattern)
 		</td>
-		<td data-label="Firewall">
+		<td data-label="Firewall" class="pk-col-800">
 			@sign(n.Firewall)
 		</td>
 		<td class="pk-table__act">

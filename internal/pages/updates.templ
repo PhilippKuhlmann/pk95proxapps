@@ -26,7 +26,9 @@ templ updatesView(p *updates) {
 						<table class="pk-table pk-table--stack">
 							<thead>
 								<tr>
-									@columns("Container", "App-Version", "Debian", "Letztes Update", "Geprüft")
+									@columns("Container", "App-Version", "Debian")
+									<th scope="col" class="pk-col-800">Letztes Update</th>
+									<th scope="col" class="pk-col-1280">Geprüft</th>
 									<th scope="col"><span class="sr-only">Aktionen</span></th>
 								</tr>
 							</thead>
@@ -63,13 +65,26 @@ templ managedRow(p *updates, d *managed) {
 	{{ busy := d.Last != nil && d.Last.Active }}
 	<tr wire:key={ fmt.Sprint("upd-", d.ID) }>
 		<td>
-			<a href={ templ.URL(p.to("deployment", "id", d.ID)) } class="font-medium text-blue-text hover:text-blue-text">{ d.Hostname }</a>
-			<div class="text-xs text-muted">{ d.AppName } · CT <span class="font-mono">{ fmt.Sprint(d.VMID) }</span> · <span class="font-mono">{ d.IP }</span></div>
+			<a href={ templ.URL(p.to("deployment", "id", d.ID)) } class="pk-break--any font-medium text-blue-text hover:text-blue-text">{ d.Hostname }</a>
+			<div class="text-xs text-muted">{ d.AppName } · CT <span class="font-mono">{ fmt.Sprint(d.VMID) }</span> · <span class="pk-nowrap font-mono">{ d.IP }</span></div>
+			// what gives way below 800 or 1280 px stands here
+			if r := d.Last; r != nil {
+				<div class="pk-alt-800 mt-1">
+					@runPill(r)
+					<span class="pk-nowrap text-xs text-muted">{ ui.When(busy, r.StepLabel, when(r.ended())) }</span>
+				</div>
+			}
+			<div class="pk-alt-1280 text-xs text-muted">
+				geprüft <span class="pk-nowrap">{ ui.When(d.Checked == 0, "nie", when(d.Checked)) }</span>
+				if d.CheckError != "" {
+					<span class="block text-red-text wrap-anywhere">{ shorten(d.CheckError, 90, "...") }</span>
+				}
+			</div>
 		</td>
 		<td data-label="App-Version">
 			<span class="font-mono text-ink">{ cmp.Or(d.Version, "—") }</span>
 			if d.AppUpdate {
-				<div class="mt-1"><span class="pk-tag">Neu { d.Latest }</span></div>
+				<div class="mt-1"><span class="pk-badge pk-badge--yellow">Update verfügbar: { d.Latest }</span></div>
 			} else if d.Latest != "" && d.Version != "" {
 				<div class="mt-1 text-xs text-muted">aktuell</div>
 			}
@@ -78,12 +93,12 @@ templ managedRow(p *updates, d *managed) {
 			if d.OSUpdates == nil {
 				@ui.Dash()
 			} else if *d.OSUpdates > 0 {
-				<span class="pk-tag">{ fmt.Sprint(*d.OSUpdates) } Paket(e)</span>
+				<span class="pk-badge pk-badge--yellow">{ fmt.Sprint(*d.OSUpdates) } Paket(e)</span>
 			} else {
 				<span class="text-xs text-muted">aktuell</span>
 			}
 		</td>
-		<td data-label="Letztes Update">
+		<td data-label="Letztes Update" class="pk-col-800">
 			if r := d.Last; r != nil {
 				@runPill(r)
 				<div class="mt-0.5 text-xs text-muted">
@@ -100,8 +115,8 @@ templ managedRow(p *updates, d *managed) {
 				@ui.Dash()
 			}
 		</td>
-		<td data-label="Geprüft" class="text-xs">
-			<span class="font-mono text-ink">{ ui.When(d.Checked == 0, "nie", when(d.Checked)) }</span>
+		<td data-label="Geprüft" class="pk-col-1280 text-xs">
+			<span class="pk-nowrap font-mono text-ink">{ ui.When(d.Checked == 0, "nie", when(d.Checked)) }</span>
 			if d.CheckError != "" {
 				<div class="mt-0.5 max-w-xs text-red-text wrap-anywhere" data-pk-tip={ d.CheckError }><span aria-hidden="true">{ shorten(d.CheckError, 90, "...") }</span><span class="sr-only">{ d.CheckError }</span></div>
 			}
@@ -110,7 +125,7 @@ templ managedRow(p *updates, d *managed) {
 			<div class="flex items-center justify-end gap-2">
 				@ui.IconButton(ui.IB{Title: "Jetzt prüfen", Icon: "refresh", Big: true, Attrs: ui.A{"wire:click": fmt.Sprintf("checkOne(%d)", d.ID)}})
 				if !busy {
-					@ui.Button(ui.B{Type: "button", Size: "sm", Color: ui.When(d.HasUpdates, "", "gray"), Label: "Aktualisieren", Attrs: updateOne(d.Hostname, fmt.Sprintf("update(%d)", d.ID))})
+					@ui.IconButton(ui.IB{Title: d.Hostname + " aktualisieren", Icon: "sparkles", Tone: ui.When(d.HasUpdates, "", "gray"), Big: true, Attrs: updateOne(d.Hostname, fmt.Sprintf("update(%d)", d.ID))})
 				}
 			</div>
 		</td>

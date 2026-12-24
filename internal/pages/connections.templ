@@ -18,7 +18,10 @@ templ connectionsView(p *connections) {
 					<table class="pk-table pk-table--stack">
 						<thead>
 							<tr>
-								@columns("Name", "Adresse", "Token", "TLS", "Deployments")
+								@columns("Name", "Adresse")
+								<th scope="col" class="pk-col-1280">Token</th>
+								<th scope="col" class="pk-col-1280">TLS</th>
+								<th scope="col" class="text-right">Deployments</th>
 								<th scope="col"><span class="sr-only">Aktionen</span></th>
 							</tr>
 						</thead>
@@ -37,9 +40,15 @@ templ connectionsView(p *connections) {
 templ connectionRow(p *connections, s *connection) {
 	<tr wire:key={ fmt.Sprint("conn-", s.ID) }>
 		<td><a href={ templ.URL(p.to("connection-form", "id", s.ID)) } class="hover:text-blue-text">{ s.Name }</a></td>
-		<td data-label="Adresse"><a href={ templ.URL(s.URL) } target="_blank" rel="noopener noreferrer" class="font-mono text-blue-text hover:text-blue-text">{ s.URL }</a></td>
-		<td data-label="Token" class="pk-mono">{ s.TokenID }</td>
-		<td data-label="TLS">
+		<td data-label="Adresse">
+			<a href={ templ.URL(s.URL) } target="_blank" rel="noopener noreferrer" class="pk-break--any font-mono text-blue-text hover:text-blue-text">{ s.URL }</a>
+			// below 1280 px token and TLS stand here
+			<div class="pk-alt-1280 pk-break--any mt-0.5 text-xs text-muted">
+				<span class="font-mono">{ s.TokenID }</span> · { ui.When(s.TLSMode == "verify", "CA-geprüft", "Fingerabdruck") }
+			</div>
+		</td>
+		<td data-label="Token" class="pk-col-1280 pk-mono pk-break--any">{ s.TokenID }</td>
+		<td data-label="TLS" class="pk-col-1280">
 			if s.TLSMode == "verify" {
 				<span class="pk-tag pk-tag--green">CA-geprüft</span>
 			} else {
@@ -49,7 +58,7 @@ templ connectionRow(p *connections, s *connection) {
 				</span>
 			}
 		</td>
-		<td data-label="Deployments">
+		<td data-label="Deployments" class="text-right tabular-nums">
 			{ fmt.Sprint(s.Deployments) }
 			if s.Active > 0 {
 				<span class="ml-1 text-xs text-blue-text">{ fmt.Sprint(s.Active) } laufend</span>

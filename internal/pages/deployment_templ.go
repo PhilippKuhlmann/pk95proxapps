@@ -50,7 +50,7 @@ func singleView(c *live.Ctx, p *single) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = steps(d.Steps, "m-3 sm:grid-cols-4 xl:grid-cols-8", "Fortschritt").Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = steps(d.Steps, "m-3 sm:grid-cols-4 2xl:grid-cols-8", "Fortschritt").Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

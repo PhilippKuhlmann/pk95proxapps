@@ -162,8 +162,8 @@ templ identity(p *deploy) {
 	<div class={ twoColumns }>
 		@ui.TextField(ui.T{Model: "v.hostname", ID: "f-host", Label: "Hostname", Help: "Buchstaben, Ziffern und Bindestriche.", Required: true, Mono: true, Wait: "400ms", Attrs: ui.A{"autocomplete": "off", "spellcheck": "false"}})
 		@ui.Field(ui.F{Label: "VMID", For: "f-vmid", Field: "v.vmid", Required: true, Badge: checked(p.Checks.VMID, "v.vmid,check,suggestVmid,suggest,suggestIp"), Below: fromAddress(p.Pattern)}) {
-			<div class="mt-1 flex gap-2">
-				@ui.Input(ui.In{Field: "v.vmid", Class: "w-full min-w-0 font-mono", Attrs: ui.A{"id": "f-vmid", "type": "text", "wire:model.live.debounce.500ms": "v.vmid", "inputmode": "numeric", "autocomplete": "off"}})
+			<div class="mt-1 flex flex-wrap gap-2">
+				@ui.Input(ui.In{Field: "v.vmid", Class: "min-w-32 flex-1 font-mono", Attrs: ui.A{"id": "f-vmid", "type": "text", "wire:model.live.debounce.500ms": "v.vmid", "inputmode": "numeric", "autocomplete": "off"}})
 				@suggestion("suggestVmid", "Vorschlag", "Freie VMID vorschlagen (aus dem VMID-Muster des Profils oder dem Bereich in den Einstellungen)", p.V.Connection == "")
 			</div>
 		}
@@ -195,20 +195,17 @@ templ sizes(c *live.Ctx, p *deploy) {
 	<div class="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 lg:grid-cols-4">
 		for _, r := range resources {
 			{{
-				name, class := "v."+r.key, "w-full font-mono"
+				name, class, label := "v."+r.key, "w-full font-mono", r.label
 				if r.unit != "" {
-					class += " pr-11"
+					label += " (" + r.unit + ")" // in the label: the field draws its own buttons on the right
 				}
 				if p.changed(r) && !c.Errors.Has(name) {
 					class += " border-yellow! bg-yellow-soft!"
 				}
 			}}
-			@ui.Field(ui.F{Label: r.label, For: "f-" + r.key, Field: name, Required: true, Below: recommended(p, r)}) {
-				<div class="relative mt-1">
+			@ui.Field(ui.F{Label: label, For: "f-" + r.key, Field: name, Required: true, Below: recommended(p, r)}) {
+				<div class="mt-1">
 					@ui.Input(ui.In{Field: name, Class: class, Attrs: ui.A{"id": "f-" + r.key, "type": "number", "min": r.min, "wire:model.live.debounce.300ms": name}})
-					if r.unit != "" {
-						<span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted">{ r.unit }</span>
-					}
 				</div>
 			}
 		}
@@ -239,8 +236,8 @@ templ network(p *deploy) {
 		</div>
 		if p.V.static() {
 			@ui.Field(ui.F{Key: "ip", Class: "sm:col-span-2", Label: "IP-Adresse", For: "f-ip", Field: "v.ip", Required: true, Badge: checked(p.Checks.IP, "v.ip,check,suggestIp,suggest")}) {
-				<div class="mt-1 flex gap-2">
-					@ui.Input(ui.In{Field: "v.ip", Class: "w-full min-w-0 font-mono", Attrs: ui.A{"id": "f-ip", "type": "text", "wire:model.live.debounce.500ms": "v.ip", "placeholder": "192.0.2.53", "autocomplete": "off"}})
+				<div class="mt-1 flex flex-wrap gap-2">
+					@ui.Input(ui.In{Field: "v.ip", Class: "min-w-40 flex-1 font-mono", Attrs: ui.A{"id": "f-ip", "type": "text", "wire:model.live.debounce.500ms": "v.ip", "placeholder": "192.0.2.53", "autocomplete": "off"}})
 					@suggestion("suggestIp", "Nächste freie IP", ui.When(chosen != nil, "Nächste freie Adresse aus dem Pool des Profils", "Nur mit Netzwerkprofil"), chosen == nil)
 				</div>
 			}

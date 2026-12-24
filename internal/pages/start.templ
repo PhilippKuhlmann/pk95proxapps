@@ -93,13 +93,13 @@ const lineLink = "flex items-center py-2.5 -mx-2 px-2 rounded-lg hover:bg-hover 
 templ newest(p *start, d *deployment) {
 	<a href={ templ.URL(p.to("deployment", "id", d.ID)) } class={ lineLink, "justify-between gap-3" }>
 		<span class="min-w-0">
-			<span class="block truncate text-ink">{ d.Hostname } <span class={ softText }>· { d.AppName }</span></span>
-			<span class="block truncate text-xs text-muted">
-				<span class="font-mono">CT { fmt.Sprint(d.VMID) }</span>
+			<span class="block pk-break--any text-ink">{ d.Hostname } <span class={ softText }>· { d.AppName }</span></span>
+			<span class="block text-xs text-muted">
+				<span class="pk-nowrap font-mono">CT { fmt.Sprint(d.VMID) }</span>
 				if d.IP != "" {
-					· { d.IP }
+					· <span class="pk-nowrap">{ d.IP }</span>
 				}
-				· { d.Node } · { when(d.Created) }
+				· { d.Node } · <span class="pk-nowrap">{ when(d.Created) }</span>
 			</span>
 		</span>
 		@ui.Pill(jobState(d.Status), "shrink-0")

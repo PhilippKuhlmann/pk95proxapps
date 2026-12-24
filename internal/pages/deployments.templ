@@ -137,34 +137,49 @@ templ deploymentTable(p *deployments) {
 			<table class="pk-table pk-table--stack">
 				<thead>
 					<tr>
-						@columns("App", "Status", "Hostname", "VMID", "IP", "Node", "Verbindung", "Erstellt")
+						@columns("Hostname", "Status")
+						<th scope="col" class="text-right">VMID</th>
+						<th scope="col">IP</th>
+						<th scope="col" class="pk-col-1280">Node</th>
+						<th scope="col" class="pk-col-1280">Verbindung</th>
+						<th scope="col" class="pk-col-800">Erstellt</th>
 					</tr>
 				</thead>
 				<tbody>
 					for _, d := range p.list.Items {
 						<tr wire:key={ fmt.Sprint("dep-", d.ID) } x-on:click={ p.open(&d) } class={ "cursor-pointer", templ.KV("pk-table__off", d.Status == "removed") }>
-							<td>{ d.AppName }</td>
+							<td>
+								<a href={ templ.URL(p.to("deployment", "id", d.ID)) } class="pk-break--any text-blue-text hover:text-blue-text">{ d.Hostname }</a>
+								<div class="text-xs text-muted">{ d.AppName }</div>
+								// what gives way below 1280 or 800 px stands here
+								<div class="pk-alt-1280 text-xs text-muted">
+									{ d.Node }
+									if d.Connection != nil {
+										· { d.Connection.Name }
+									}
+								</div>
+								<div class="pk-alt-800 pk-nowrap text-xs text-muted">{ when(d.Created) }</div>
+							</td>
 							<td data-label="Status">
 								@ui.Pill(jobState(d.Status), "")
 							</td>
-							<td data-label="Hostname"><a href={ templ.URL(p.to("deployment", "id", d.ID)) } class="text-blue-text hover:text-blue-text">{ d.Hostname }</a></td>
-							<td data-label="VMID" class="pk-mono">{ fmt.Sprint(d.VMID) }</td>
-							<td data-label="IP" class="pk-mono">
+							<td data-label="VMID" class="pk-mono text-right">{ fmt.Sprint(d.VMID) }</td>
+							<td data-label="IP" class="pk-mono pk-nowrap">
 								if d.IP != "" {
 									{ d.IP }
 								} else {
 									<span class={ softText }>{ ui.When(d.address() == "", "—", d.address()) }</span>
 								}
 							</td>
-							<td data-label="Node">{ d.Node }</td>
-							<td data-label="Verbindung">
+							<td data-label="Node" class="pk-col-1280">{ d.Node }</td>
+							<td data-label="Verbindung" class="pk-col-1280 pk-break">
 								if d.Connection != nil {
 									{ d.Connection.Name }
 								} else {
 									@ui.Dash()
 								}
 							</td>
-							<td data-label="Erstellt" class="pk-mono">{ when(d.Created) }</td>
+							<td data-label="Erstellt" class="pk-col-800 pk-mono pk-nowrap">{ when(d.Created) }</td>
 						</tr>
 					}
 				</tbody>
