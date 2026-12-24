@@ -10,7 +10,10 @@
 .pk :where(ul, ol) { padding: 0; list-style: none; }
 .pk :where(h1, h2, h3, h4) { font-size: inherit; font-weight: inherit; }
 .pk :where(button, input, select, textarea) { font: inherit; color: inherit; }
-.pk :where(a) { color: var(--pk-blue-text); }
+.pk :where(a) { color: var(--pk-blue-text); text-decoration: none; }
+/* Links sind blau, nicht unterstrichen: die Linie kommt erst unter der Maus. Halbfett, damit man sie auch ohne Linie erkennt. */
+.pk :where(:is(p, li, td, th, dd) a:not([class])) { font-weight: 600; }
+.pk :where(a:hover) { text-decoration: underline; text-underline-offset: 3px; }
 .pk [hidden] { display: none !important; }
 /* Bildlaufleisten: schmal und in unserem Grau */
 :root:has(> .pk), .pk { scrollbar-color: var(--pk-faint) transparent; }
@@ -71,6 +74,8 @@
 .pk-tag--green { background: var(--pk-green-bg); color: var(--pk-green-ink); }
 .pk-tag .pk-icon { width: 12px; height: 12px; stroke-width: 2.5; }
 .pk-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--pk-radius-badge); background: var(--pk-red-bg); color: var(--pk-red-ink); font-size: var(--pk-text-badge); font-weight: 700; font-variant-numeric: tabular-nums; }
+.pk-count--yellow { background: var(--pk-yellow-bg); color: var(--pk-yellow-ink); }
+.pk-count--plain { background: none; color: var(--pk-muted); font-weight: 600; }
 .pk-state { display: inline-flex; align-items: center; gap: 8px; }
 .pk-state::before { content: ""; width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--pk-faint); }
 .pk-state--green::before { background: var(--pk-green); }
@@ -121,6 +126,96 @@ button.pk-tile[aria-pressed="true"] { border-color: var(--pk-blue); background: 
 .pk-tile b { display: block; font-size: 18px; line-height: 1.2; }
 .pk-tile span span, .pk-tile small { display: block; font-size: var(--pk-text-small); line-height: 1.35; color: var(--pk-muted); }
 
+/* Zustandskarten: wie viele sind gut, wie viele nicht. Eine Null bleibt ohne Farbe. Je Gruppe eine Überschrift, alle Karten gleich breit. */
+.pk-stats { display: flex; flex-wrap: wrap; gap: 16px 24px; min-width: 0; }
+.pk-stats > section { --pk-n: 2; flex: var(--pk-n) 1 calc(var(--pk-n) * 196px - 12px); min-width: 0; } /* 184 px je Karte und die Lücken dazwischen */
+.pk-stats > section:has(.pk-stat:nth-child(3)) { --pk-n: 3; }
+.pk-stats > section:has(.pk-stat:nth-child(4)) { --pk-n: 4; }
+.pk-stats > section:has(.pk-stat:nth-child(5)) { --pk-n: 5; }
+.pk-stats > section:has(.pk-stat:nth-child(6)) { --pk-n: 3; flex-basis: 100%; }
+@media (max-width: 1100px) { .pk-stats > section:has(.pk-stat:nth-child(5)) { --pk-n: 3; flex-basis: 100%; } }
+.pk-stats :is(h2, h3) { margin-bottom: 8px; font-weight: 600; }
+.pk-stats > section > div { display: grid; grid-template-columns: repeat(var(--pk-n), minmax(0, 1fr)); gap: var(--pk-space-3); }
+.pk-stat { container: pk-stat / inline-size; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; width: 100%; min-width: 0; min-height: 66px; padding: 12px 16px; border: 1px solid var(--pk-line); border-radius: var(--pk-radius-panel); background: var(--pk-panel); text-align: left; text-decoration: none; transition: border-color .15s, box-shadow .15s; }
+.pk .pk-stat { --pk-tone: var(--pk-muted); --pk-edge: var(--pk-faint); color: var(--pk-ink); }
+.pk .pk-stat--green { --pk-tone: var(--pk-green-ink); --pk-edge: var(--pk-green); border-color: var(--pk-green-line); background: light-dark(var(--pk-green-bg), var(--pk-green-soft)); }
+.pk .pk-stat--yellow { --pk-tone: var(--pk-yellow-ink); --pk-edge: var(--pk-yellow); border-color: var(--pk-yellow-line); background: light-dark(var(--pk-yellow-bg), var(--pk-yellow-soft)); }
+.pk .pk-stat--red { --pk-tone: var(--pk-red-ink); --pk-edge: var(--pk-red); border-color: var(--pk-red-line); background: light-dark(var(--pk-red-bg), var(--pk-red-soft)); }
+.pk-stat > .pk-icon { width: 26px; height: 26px; color: var(--pk-tone); stroke-width: 2; }
+.pk-stat > b { color: var(--pk-tone); font-size: 30px; line-height: 1; letter-spacing: -.02em; }
+.pk-stat > span { flex: 1 1 0; min-width: 0; font-size: var(--pk-text-field); font-weight: 600; line-height: 1.3; }
+.pk-stat small { display: block; overflow: hidden; color: var(--pk-tone); font-size: var(--pk-text-small); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.pk :is(a, button).pk-stat:not(:disabled):hover { border-color: var(--pk-edge); }
+button.pk-stat:not(:disabled) { cursor: pointer; }
+.pk button.pk-stat[aria-pressed="true"] { border-color: var(--pk-edge); box-shadow: 0 0 0 1px var(--pk-edge); }
+/* wird die Karte schmal, wird erst alles kleiner, dann fällt das Symbol weg, dann steht das Wort unter der Zahl */
+@container pk-stat (min-width: 186px) { .pk-stat > :not(:last-child) { margin-right: 4px; } }
+@container pk-stat (max-width: 185.9px) { .pk-stat > .pk-icon { width: 22px; height: 22px; } .pk-stat > b { font-size: 26px; } }
+@container pk-stat (max-width: 149px) { .pk-stat > .pk-icon { display: none; } }
+@container pk-stat (max-width: 130px) { .pk-stat > span { flex-basis: 100%; font-size: var(--pk-text); } .pk-stat small { display: none; } }
+@container pk-stat (max-width: 85px) { .pk-stat > b { font-size: 20px; } }
+@media (max-width: 640px) {
+  .pk-stats > section > div { gap: var(--pk-space-2); }
+  .pk-stats > section:has(.pk-stat:nth-child(4)) > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pk-stat { padding: 10px 12px; }
+}
+
+/* Lagekarten: was als Nächstes ansteht. Ruhiger als die Zustandskarten, Farbe nur, wenn etwas zu tun ist. Auf dem Handy eine Liste. */
+.pk-outlook { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: var(--pk-space-3); min-width: 0; }
+/* vier oder zwei und zwei, nie drei und eine */
+@media (min-width: 641px) { .pk-outlook:has(> :nth-child(4):last-child) { grid-template-columns: repeat(auto-fit, minmax(clamp(230px, (956px - 100%) * 999, 45%), 1fr)); } }
+.pk-outlook__card { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 10px 14px; border: 1px solid var(--pk-line); border-radius: var(--pk-radius-panel); background: var(--pk-panel); text-decoration: none; transition: border-color .15s; }
+.pk .pk-outlook__card { --pk-tone: var(--pk-ink); --pk-edge: var(--pk-faint); color: var(--pk-ink); }
+.pk .pk-outlook__card--yellow { --pk-tone: var(--pk-yellow-text); --pk-edge: var(--pk-yellow); border-color: var(--pk-yellow-line); }
+.pk .pk-outlook__card--red { --pk-tone: var(--pk-red-text); --pk-edge: var(--pk-red); border-color: var(--pk-red-line); }
+.pk a.pk-outlook__card:hover { border-color: var(--pk-edge); }
+.pk-outlook__card > .pk-icon { color: var(--pk-muted); }
+.pk-outlook__card:is(.pk-outlook__card--yellow, .pk-outlook__card--red) > .pk-icon { color: var(--pk-tone); }
+.pk-outlook__card > span { flex: 1; min-width: 0; line-height: 1.4; }
+.pk-outlook__card :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-outlook__card b { color: var(--pk-tone); font-size: 15px; font-weight: 600; }
+.pk-outlook__card :is(small, i) { color: var(--pk-muted); font-size: var(--pk-text-small); font-style: normal; font-weight: 400; }
+@media (max-width: 640px) {
+  .pk .pk-outlook { grid-template-columns: minmax(0, 1fr); gap: 0; border: 1px solid var(--pk-line); border-radius: var(--pk-radius-panel); background: var(--pk-panel); }
+  .pk-outlook__card { min-height: 44px; border: 0; border-radius: 0; background: none; }
+  .pk-outlook__card + .pk-outlook__card { border-top: 1px solid var(--pk-line-soft); }
+  .pk-outlook__card > span { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .pk-outlook__card b { font-size: var(--pk-text); }
+  .pk .pk-outlook__card small:first-child { flex: none; color: var(--pk-ink); font-size: var(--pk-text); }
+  .pk-outlook__card small:last-child { display: none; }
+}
+
+/* Programmkarten: viele Dinge in Gruppen, ein Klick filtert die Liste darunter. Der Punkt sagt, ob etwas zu tun ist, die Zahl wie oft.
+   Das Skript schreibt die Gruppe über ihre erste Karte und wiederholt sie, wenn sie umbricht. Auf dem Handy ein Streifen zum Wischen. */
+.pk-index { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 8px 10px; min-width: 0; }
+.pk-index > ul { display: contents; }
+.pk-index li { display: grid; grid-template: 18px auto / auto minmax(0, 1fr); align-items: center; gap: 4px 0; min-width: 0; }
+.pk-index li::before { content: attr(data-pk-label) / ""; grid-area: 1 / 1; color: var(--pk-muted); font-size: var(--pk-text-small); font-weight: 600; white-space: nowrap; }
+.pk-index li[data-pk-label]:not([data-pk-label=""])::before { margin-right: 8px; }
+.pk-index li[data-pk-again]::before { font-weight: 400; }
+.pk-index li::after { content: ""; grid-area: 1 / 2; height: 1px; margin-right: -10px; background: var(--pk-line); }
+.pk-index li:is(:last-child, [data-pk-end])::after { margin-right: 0; }
+.pk-index__card { position: relative; grid-area: 2 / 1 / auto / -1; display: grid; grid-template-columns: 8px fit-content(64%) minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; min-width: 0; padding: 8px 12px; border: 1px solid var(--pk-line); border-radius: var(--pk-radius-panel); background: var(--pk-panel); text-align: left; text-decoration: none; cursor: pointer; transition: border-color .15s; }
+.pk .pk-index__card { color: var(--pk-ink); }
+.pk-index__card::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--pk-faint); }
+.pk-index__card--green::before { background: var(--pk-green); }
+.pk-index__card--yellow::before { background: var(--pk-yellow); }
+.pk-index__card--red::before { background: var(--pk-red); }
+.pk-index__card > b { grid-column: 2 / 4; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.pk-index__card > small { grid-column: 2; overflow: hidden; color: var(--pk-muted); font-size: var(--pk-text-small); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+.pk-index__card > .pk-versions { grid-column: 3 / -1; }
+.pk .pk-index__card:hover { border-color: var(--pk-faint); }
+.pk .pk-index__card[aria-pressed="true"] { border-color: var(--pk-blue); box-shadow: 0 0 0 1px var(--pk-blue); }
+.pk-index__card--dim { opacity: .45; } /* passt nicht zum Filter der Liste */
+@media (max-width: 640px) {
+  .pk-index { --pk-fade-l: 0px; --pk-fade-r: 0px; display: flex; gap: 6px; padding: 2px; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(to right, transparent, #000 var(--pk-fade-l), #000 calc(100% - var(--pk-fade-r)), transparent); }
+  .pk-index[data-more~="left"] { --pk-fade-l: 32px; }
+  .pk-index[data-more~="right"] { --pk-fade-r: 32px; }
+  .pk-index li { display: block; flex: none; width: 172px; }
+  .pk-index li:is(*, [data-pk-label])::before, .pk-index li::after { display: none; }
+  .pk-index__card { width: 100%; }
+}
+
 .pk-kv { display: grid; grid-template-columns: fit-content(45%) minmax(0, 1fr); }
 .pk-kv > div { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; border-top: 1px solid var(--pk-line-soft); }
 .pk-kv > div:first-child { border-top: 0; }
@@ -142,6 +237,30 @@ button.pk-tile[aria-pressed="true"] { border-color: var(--pk-blue); background: 
   .pk-table td.pk-table__act { position: sticky; right: 0; background: var(--pk-panel); }
 }
 .pk-table__off td { color: var(--pk-muted); }
+/* Ein/Aus-Schalter einer Zeile: immer die erste Spalte */
+.pk-table .pk-table__switch { width: 1%; padding-right: 0; white-space: nowrap; }
+.pk-table td.pk-table__switch { padding-block: 9px; }
+/* Variante mit Gruppen: je Gruppe ein tbody, oben ihre Überschrift mit farbigem Punkt und Anzahl */
+.pk-table .pk-table__group > th { padding: 9px 16px; border-top: 1px solid var(--pk-line); border-bottom: 1px solid var(--pk-line-soft); background: var(--pk-panel-2); color: var(--pk-ink); font-size: var(--pk-text); font-weight: 600; letter-spacing: 0; text-transform: none; }
+.pk-table tbody:first-of-type > .pk-table__group > th { border-top: 0; }
+.pk-table .pk-table__group > th::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 10px; border-radius: 50%; background: var(--pk-faint); vertical-align: 1px; }
+.pk-table .pk-table__group--red > th::before { background: var(--pk-red); }
+.pk-table .pk-table__group--yellow > th::before { background: var(--pk-yellow); }
+.pk-table .pk-table__group--green > th::before { background: var(--pk-green); }
+.pk-table .pk-table__group--blue > th::before { background: var(--pk-blue); }
+.pk-table .pk-table__group + tr > td { border-top: 0; }
+/* Variante mit gleich hohen Zeilen: Platz für zwei Textzeilen, längerer Text endet dort mit … (pk-clamp) */
+@media (min-width: 641px) {
+  .pk-table--even td { height: 62px; padding-block: 8px; vertical-align: middle; }
+  .pk-table--even td.pk-table__act { padding-block: 0; }
+  .pk-table--even td:has(> .pk-withicon), .pk-table--even td:has(> .pk-clamp) { min-width: 160px; }
+}
+@media (min-width: 1200px) { .pk-table--even td:has(> .pk-withicon) { min-width: 220px; } .pk-table--even td:has(> .pk-clamp) { min-width: 190px; }
+}
+/* Symbol vor einem Namen */
+.pk-withicon { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 600; }
+.pk-withicon > .pk-icon { width: 16px; height: 16px; flex: none; color: var(--pk-muted); }
+.pk-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 /* Lange Werte: Namen brechen zwischen Wörtern, Domains an <wbr>, im Notfall überall. Adressen, Uhrzeiten und Dauern nie. */
 .pk-break { overflow-wrap: break-word; }
 .pk-break--any { overflow-wrap: anywhere; }
@@ -170,6 +289,8 @@ button.pk-tile[aria-pressed="true"] { border-color: var(--pk-blue); background: 
   .pk-table--stack thead { display: none; }
   .pk-table--stack tr { position: relative; padding: 12px 16px; border-top: 1px solid var(--pk-line); }
   .pk-table--stack tr[hidden] { display: none; }
+  .pk-table--stack .pk-table__group { padding: 0; }
+  .pk-table--stack .pk-table__group > th { display: block; border-top: 0; }
   .pk-table--stack tbody tr:first-child { border-top: 0; }
   .pk-table--stack td { width: auto; padding: 2px 0; border: 0; text-align: left; white-space: normal; }
   .pk-table--stack td[data-label] { display: flow-root; padding-left: 112px; }
@@ -177,10 +298,13 @@ button.pk-tile[aria-pressed="true"] { border-color: var(--pk-blue); background: 
   .pk-table--stack td.pk-table__act { position: absolute; top: 6px; right: 8px; padding: 0; }
   .pk-table--stack td:first-child { padding-right: 88px; }
   .pk-table--stack tr:has(> .pk-table__act > .pk-iconbtn:nth-of-type(3)) > td:first-child { padding-right: 120px; }
+  .pk-table--stack td.pk-table__switch { position: absolute; top: 10px; left: 16px; width: auto; padding: 0; }
+  .pk-table--stack .pk-table__switch + td { min-height: 24px; padding-right: 88px; padding-left: 58px; }
+  .pk-table--stack tr:has(> .pk-table__act > .pk-iconbtn:nth-of-type(3)) > .pk-table__switch + td { padding-right: 120px; }
   /* buttons with words need a line of their own below the values */
   .pk-table--stack td.pk-table__act:has(.pk-btn) { position: static; margin-top: 8px; text-align: left; }
   .pk-table--stack td.pk-table__act:has(.pk-btn) > div { justify-content: flex-start; }
-  .pk-table--stack tr:has(> .pk-table__act .pk-btn) > td:first-child { padding-right: 0; }
+  .pk-table--stack tr:has(> .pk-table__act .pk-btn) > td:first-child, .pk-table--stack tr:has(> .pk-table__act .pk-btn) > .pk-table__switch + td { padding-right: 0; }
   .pk-table--stack tbody tr:hover td { background: none; }
 }
 .pk-pager { display: inline-flex; gap: 4px; }
@@ -191,6 +315,14 @@ button.pk-tile[aria-pressed="true"] { border-color: var(--pk-blue); background: 
 .pk-list time { width: 104px; flex: none; padding-top: 1px; color: var(--pk-muted); font-size: var(--pk-text-small); line-height: 20px; font-variant-numeric: tabular-nums; }
 .pk-list div { flex: 1; min-width: 200px; }
 .pk-list small { display: block; color: var(--pk-muted); font-size: var(--pk-text-small); }
+/* Variante mit Symbol: eine Zeile je Eintrag, rechts Verlauf, Badge oder Wert */
+.pk-list--icons > li { flex-wrap: nowrap; align-items: center; }
+.pk-list--icons > li > :not(.pk-list__name) { flex: none; }
+.pk-list__icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--pk-radius-badge); background: var(--pk-blue-bg); color: var(--pk-blue-ink); }
+.pk-list__icon .pk-icon { width: 16px; height: 16px; }
+.pk-list__name { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: break-word; }
+.pk .pk-list__name { color: var(--pk-ink); }
+.pk a.pk-list__name:hover { color: var(--pk-blue-text); }
 
 /* ---- Formular ---- */
 .pk-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(260px, 50% - 10px)), 1fr)); gap: var(--pk-space-5); align-items: start; }
@@ -218,7 +350,7 @@ textarea.pk-input { display: block; min-height: 84px; max-height: 50dvh; resize:
 .pk-error .pk-icon { width: 14px; height: 14px; margin-top: 2px; stroke-width: 2; }
 .pk-check { display: inline-flex; align-items: flex-start; gap: 10px; cursor: pointer; }
 /* Kästchen und Kreis, auch ohne pk-check */
-.pk :is(input[type="checkbox"], input[type="radio"]):not(.sr-only) { appearance: none; width: 18px; height: 18px; margin: 0; flex: none; border: 1px solid var(--pk-field-line); border-radius: var(--pk-radius);
+.pk :is(input[type="checkbox"], input[type="radio"]):not(.sr-only) { appearance: none; width: 18px; height: 18px; margin: 0; flex: none; border: 1px solid var(--pk-check-line); border-radius: var(--pk-radius);
   background: var(--pk-field) center / 16px no-repeat; cursor: pointer; transition: background-color .1s, border-color .1s; print-color-adjust: exact; }
 .pk input[type="radio"]:not(.sr-only) { border-radius: 50%; }
 .pk :is(input[type="checkbox"], input[type="radio"]):not(.sr-only):hover:enabled { border-color: var(--pk-blue); }
@@ -390,6 +522,16 @@ textarea.pk-input { display: block; min-height: 84px; max-height: 50dvh; resize:
   .pk-tabs { display: flex; }
   .pk-tabs [role="tab"] { flex: 1 0 auto; min-height: 44px; padding-inline: 12px; }
 }
+/* Bereichsleiste: Links zu den Unterseiten eines Bereichs, unter dem Seitenkopf. Passt sie nicht, wischt man sie seitlich; der Rand läuft dort aus, wo es weitergeht. */
+.pk-tabbar { --pk-fade-l: 0px; --pk-fade-r: 0px; display: flex; gap: 2px; min-width: 0; min-height: 44px; box-shadow: inset 0 -1px var(--pk-line); overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(to right, transparent, #000 var(--pk-fade-l), #000 calc(100% - var(--pk-fade-r)), transparent); }
+.pk-tabbar[data-more~="left"] { --pk-fade-l: 40px; }
+.pk-tabbar[data-more~="right"] { --pk-fade-r: 40px; }
+.pk-tabbar a { display: inline-flex; flex: none; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-bottom: 2px solid transparent; font-weight: 500; text-decoration: none; white-space: nowrap; }
+.pk .pk-tabbar a { color: var(--pk-muted); }
+.pk-tabbar .pk-icon { width: 16px; height: 16px; flex: none; }
+.pk .pk-tabbar a:hover { color: var(--pk-ink); }
+.pk .pk-tabbar a[aria-current="page"] { border-bottom-color: currentColor; color: var(--pk-blue-text); }
+.pk .pk-tabbar a:focus-visible { outline-offset: -2px; }
 
 /* ---- Hinweis, leer, lädt ---- */
 .pk-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pk-space-3); padding: 14px 16px; border: 1px solid var(--pk-blue-line); border-radius: var(--pk-radius-panel); background: var(--pk-blue-soft); color: var(--pk-blue-ink); }
@@ -402,6 +544,9 @@ textarea.pk-input { display: block; min-height: 84px; max-height: 50dvh; resize:
 .pk-note--green { border-color: var(--pk-green-line); background: var(--pk-green-soft); color: var(--pk-green-ink); }
 .pk-note--yellow { border-color: var(--pk-yellow-line); background: var(--pk-yellow-soft); color: var(--pk-yellow-ink); }
 .pk-note--red { border-color: var(--pk-red-line); background: var(--pk-red-soft); color: var(--pk-red-ink); }
+/* Alles in einem Hinweis hat seinen Farbton: Links halbfett statt blau, Nebentext nicht grau */
+.pk .pk-note :is(a, .pk-link):not(.pk-btn, .pk-iconbtn) { color: inherit; font-weight: 600; }
+.pk .pk-note :is(.pk-muted, small) { color: inherit; }
 .pk-note--slim { flex-wrap: nowrap; align-items: flex-start; justify-content: flex-start; gap: 8px; padding: 8px 12px; border-radius: var(--pk-radius); }
 .pk-note--slim b { display: inline; }
 .pk-note--slim .pk-icon { width: 16px; height: 16px; margin-top: 2px; }
@@ -416,15 +561,29 @@ textarea.pk-input { display: block; min-height: 84px; max-height: 50dvh; resize:
 /* ---- Auslastung und Diagramm ---- */
 .pk-usage { display: flex; align-items: center; gap: 10px; min-width: 120px; font-variant-numeric: tabular-nums; }
 .pk-usage > span:last-child { width: 44px; flex: none; text-align: right; }
-.pk-bar { flex: 1; height: 6px; border-radius: 999px; background: var(--pk-gray-bg); overflow: hidden; }
-.pk-bar > span { display: block; height: 100%; width: var(--pk-value, 0%); border-radius: inherit; background: var(--pk-blue); }
+/* feste Höhen: auch in einer Spalte bleibt der Balken 6 px hoch und gefüllt */
+.pk-bar { flex: 1; height: 6px; min-height: 6px; max-height: 6px; border-radius: 999px; background: var(--pk-gray-bg); overflow: hidden; }
+.pk-bar > span { display: block; height: 6px; width: var(--pk-value, 0%); border-radius: inherit; background: var(--pk-blue); }
 .pk-bar--green > span { background: var(--pk-green); }
 .pk-bar--yellow > span { background: var(--pk-yellow); }
 .pk-bar--red > span { background: var(--pk-red); }
 /* Geteilt: mehrere Anteile in einem Balken. Die Lücke trennt Grün von Rot (Rot-Grün-Schwäche). */
-.pk-bar--split { display: flex; gap: 2px; }
-.pk-bar--split > span { flex: none; min-width: 2px; border-radius: 0; background: var(--pk-series, var(--pk-blue)); }
+.pk-bar--split { display: flex; }
+/* die Teile teilen sich, was die Lücken übrig lassen; auch ein sehr kleiner Teil bleibt sichtbar, 0 % nicht */
+.pk-bar--split > span { flex: 0 1 auto; min-width: min(4px, calc(var(--pk-value, 0%) * 100)); border-radius: 0; background: var(--pk-series, var(--pk-blue)); }
+.pk-bar--split > span + span { margin-left: min(2px, calc(var(--pk-value, 0%) * 100)); }
 /* Verlauf: ein Strich je Zeitabschnitt, der neueste rechts. Der Zustand steht als Wort daneben oder im Kurzhinweis. */
+/* Versionsbalken: je Version ein Stück, so breit wie ihr Anteil (--pk-n), die Farbe sagt, ob es noch Support gibt */
+.pk-versions { display: flex; gap: 2px; min-width: 0; height: 6px; border-radius: 999px; overflow: hidden; }
+.pk-versions > span { flex: var(--pk-n, 1) 1 0; min-width: 3px; background: var(--pk-faint); }
+.pk-versions > .green { background: var(--pk-green); }
+.pk-versions > .yellow { background: var(--pk-yellow); }
+.pk-versions > .red { background: var(--pk-red); }
+.pk-versions--large { height: 28px; border-radius: var(--pk-radius); }
+.pk-versions--large > span { min-width: max-content; padding: 0 8px; background: var(--pk-gray-bg); color: var(--pk-gray-ink); font-size: var(--pk-text-small); font-weight: 600; line-height: 28px; white-space: nowrap; }
+.pk-versions--large > :is(.green, .yellow) { color: var(--pk-brand-dark); }
+.pk-versions--large > .red { color: #fff; }
+@media (max-width: 640px) { .pk-versions--large:has(> :nth-child(6)) > span { min-width: 3px; padding: 0; font-size: 0; } } /* viele Versionen: nur Farben, die Namen stehen in der Legende */
 .pk-history { display: flex; align-items: stretch; gap: 2px; min-width: 0; height: 20px; }
 .pk-history > span { flex: 1 1 0; min-width: 2px; max-width: 8px; background: linear-gradient(transparent 40%, var(--pk-gray-bg) 40%); }
 /* Nicht nur an der Farbe zu erkennen: Je schlechter, desto höher der Strich */
@@ -432,6 +591,14 @@ textarea.pk-input { display: block; min-height: 84px; max-height: 50dvh; resize:
 .pk-history > .blue { background: linear-gradient(transparent 40%, var(--pk-blue) 40%); }
 .pk-history > .yellow { background: linear-gradient(transparent 20%, var(--pk-yellow) 20%); }
 .pk-history > .red { background: var(--pk-red); }
+/* Variante als Punkte: für eine feste Zahl von Läufen, zum Beispiel die letzten 14 Sicherungen */
+.pk-history--dots { gap: 3px; height: auto; }
+.pk-history--dots > span { flex: none; width: 13px; max-width: none; height: 13px; border-radius: 2px; background: var(--pk-gray-bg); }
+.pk-history--dots > .green { background: var(--pk-green); }
+.pk-history--dots > .blue { background: var(--pk-blue); }
+.pk-history--dots > .yellow { background: var(--pk-yellow); }
+.pk-history--dots > .red { background: var(--pk-red); }
+@media (max-width: 560px) { .pk-history--dots { gap: 2px; } .pk-history--dots > span { width: 8px; height: 12px; } }
 .pk-rank { display: grid; gap: 10px; }
 .pk-rank li > div:first-child { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
 .pk-rank li span { font-variant-numeric: tabular-nums; }
@@ -474,11 +641,17 @@ textarea.pk-input { display: block; min-height: 84px; max-height: 50dvh; resize:
 .pk-dialog { width: min(512px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px); margin: auto; padding: 0; border: 1px solid var(--pk-line); border-radius: var(--pk-radius-panel); background: var(--pk-panel); color: var(--pk-ink); box-shadow: var(--pk-shadow-dialog); overflow: hidden; }
 .pk-dialog[open] { display: flex; flex-direction: column; }
 .pk-dialog--wide { width: min(780px, calc(100vw - 32px)); }
+/* lange Namen ohne Leerzeichen brechen um */
+.pk-dialog :is(h2, h3, p) { overflow-wrap: anywhere; }
+.pk-dialog__ask > div { min-width: 0; }
 .pk-dialog::backdrop { background: rgb(17 24 39 / .6); }
 .pk-dialog form { display: flex; flex-direction: column; min-height: 0; }
 .pk-dialog__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 12px 14px 20px; border-bottom: 1px solid var(--pk-line); }
-.pk-dialog__title { font-size: var(--pk-text-dialog); font-weight: 600; }
+.pk-dialog__title { min-width: 0; font-size: var(--pk-text-dialog); font-weight: 600; }
+.pk-dialog__head > .pk-iconbtn { flex: none; }
 .pk-dialog__body { flex: 1; min-height: 0; padding: 20px; overflow-y: auto; }
+/* Karten behalten ihre Höhe, das Fenster scrollt */
+.pk-dialog__body.pk-stack { grid-auto-rows: max-content; }
 .pk-dialog__foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--pk-line); }
 .pk-dialog__ask { display: flex; gap: 16px; padding: 24px; }
 .pk-dialog__ask > span { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 50%; background: var(--pk-red-bg); color: var(--pk-red-ink); }
@@ -505,6 +678,12 @@ body:has(.pk-savebar) .pk-toasts { bottom: 100px; }
 .pk-brand { display: flex; align-items: center; gap: 8px; min-width: 0; margin-left: 8px; text-decoration: none; font-size: 24px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; }
 .pk .pk-brand { color: var(--pk-brand); }
 .pk-brand img { width: 32px; height: 32px; flex: none; }
+/* wird es eng, kürzt sich der Name; die Symbole behalten ihre Größe */
+.pk-brand span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pk-topbar .pk-iconbtn { flex: none; }
+.pk-topbar > div + div { flex: none; }
+/* Name der Instanz neben dem App-Namen: gibt zuerst nach, auf dem Handy fehlt er */
+.pk-instance { display: block; flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pk-frame { display: grid; grid-template-columns: 256px minmax(0, 1fr); }
 .pk-sidebar { position: sticky; top: 64px; display: flex; flex-direction: column; justify-content: space-between; gap: 32px; height: calc(100dvh - 64px); padding: 16px 12px; border-right: 1px solid var(--pk-line); background: var(--pk-panel); overflow-y: auto; }
 .pk-nav { display: grid; gap: 2px; }
@@ -549,9 +728,15 @@ body:has(.pk-savebar) .pk-toasts { bottom: 100px; }
   .pk-menu-open .pk-sidebar { visibility: visible; transform: none; box-shadow: var(--pk-shadow-dialog); }
   .pk-menu-open .pk-scrim { display: block; position: fixed; inset: 64px 0 0; z-index: 44; background: rgb(17 24 39 / .5); }
 }
+/* der Benutzername steht auch im Menü; lange Namen kürzen sich */
+@media (max-width: 1023px) { .pk-user > .pk-only-large { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+@media (max-width: 767px) { .pk-user > .pk-only-large { display: none; } }
+@media (max-width: 639px) { .pk-instance { display: none; } }
 @media (max-width: 480px) {
-  .pk-topbar { padding: 0 8px 0 4px; }
+  .pk-topbar { gap: 4px; padding: 0 8px 0 4px; }
+  .pk-topbar > div { gap: 0; }
   .pk-brand { margin-left: 2px; font-size: 18px; }
+  .pk-topbar:has(> div:last-child > :nth-child(3 of :not([hidden]))) .pk-brand { font-size: 16px; }
   .pk-only-large { display: none; }
 }
 
