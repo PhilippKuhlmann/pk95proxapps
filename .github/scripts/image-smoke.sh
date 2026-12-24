@@ -55,7 +55,7 @@ grep -q "PK95 ProxApps" <<<"$page" || { echo "Startseite ohne Titel" >&2; exit 1
 logs="$(docker logs smoke-standalone 2>&1)"
 grep -q '==> Einrichtungscode: ' <<<"$logs" || { echo "Kein Einrichtungscode im Log" >&2; exit 1; }
 for plan in proxapps proxapps-dark; do
-  type="$(curl -sf -o /dev/null -w '%{http_code} %{content_type}' "http://127.0.0.1:18081/ui/plans/$plan.svg" || true)"
+  type="$(curl -sf -o /dev/null -w '%{http_code} %{content_type}' "http://127.0.0.1:18081/pk95/plans/$plan.svg" || true)"
   [[ "$type" == "200 image/svg+xml"* ]] || { echo "Grafik $plan.svg: $type" >&2; exit 1; }
 done
 for _ in $(seq 1 30); do

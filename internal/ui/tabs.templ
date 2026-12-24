@@ -1,0 +1,13 @@
+package ui
+
+// Tabs are the parts of a page in a grey bar, the open one is white. On a phone the bar scrolls sideways itself,
+// not the page. The clicked one looks open at once.
+templ Tabs(s S, attrs A) {
+	<div class={ s.Class } { attrs... }>
+		<div role="tablist" aria-label={ s.Label } class="pk-tabs" wire:loading.delay.short.attr="aria-busy" wire:target={ s.Action }>
+			for _, o := range s.Options {
+				<button type="button" role="tab" aria-selected={ when(o.Value == s.Active, "true", "false") } tabindex={ when(o.Value == s.Active, "0", "-1") } data-tab={ o.Value } wire:click={ s.call(o.Value) }>{ o.Label }</button>
+			}
+		</div>
+	</div>
+}

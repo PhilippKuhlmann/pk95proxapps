@@ -180,7 +180,7 @@ func TestSigningInAndOut(t *testing.T) {
 	before := b.cookie(sessionCookie)
 	b.leads(b.login("admin", "falsch"), "/login")
 	_, body := b.get("/login")
-	for _, want := range []string{"Anmeldung", "netzplan-raster", "/img/logo.svg", "Benutzername oder Passwort ist falsch.", `value="admin"`, `src="/ui/plans/proxapps.svg"`, `src="/ui/plans/proxapps-dark.svg"`, "Apps als Debian-LXC auf Proxmox VE ausrollen."} {
+	for _, want := range []string{"Anmeldung", "pk-sheetpage--plan", "/pk95/logos/proxapps.svg", "Benutzername oder Passwort ist falsch.", `value="admin"`, `src="/pk95/plans/proxapps.svg"`, `src="/pk95/plans/proxapps-dark.svg"`, "Apps als Debian-LXC auf Proxmox VE ausrollen."} {
 		if !strings.Contains(body, want) {
 			t.Errorf("auf der Anmeldeseite fehlt %q", want)
 		}
@@ -209,7 +209,7 @@ func TestSigningInAndOut(t *testing.T) {
 
 func TestTheDrawingsLoadNothing(t *testing.T) {
 	for _, name := range []string{"proxapps", "proxapps-dark"} {
-		raw, err := os.ReadFile("../../public/ui/plans/" + name + ".svg")
+		raw, err := os.ReadFile("../../public/pk95/plans/" + name + ".svg")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -373,7 +373,7 @@ func TestPasswordChange(t *testing.T) {
 func TestFilesAreServedButFoldersAreNot(t *testing.T) {
 	b := start(t, nil)
 	b.user("admin", password)
-	for path, want := range map[string]int{"/img/logo.svg": 200, "/img/": 404, "/build/manifest.json": 200, "/build/assets/a.css": 200, "/up": 200, "/img/fehlt.svg": 404, "/index.php": 404} {
+	for path, want := range map[string]int{"/pk95/logos/proxapps.svg": 200, "/pk95/logos/": 404, "/build/manifest.json": 200, "/build/assets/a.css": 200, "/up": 200, "/pk95/fehlt.svg": 404, "/index.php": 404, "/img/logo.svg": 404} {
 		if res, _ := b.get(path); res.StatusCode != want {
 			t.Errorf("%s: %d statt %d", path, res.StatusCode, want)
 		}
@@ -402,7 +402,7 @@ func TestUpAndBrokenDatabase(t *testing.T) {
 // Under PK95 Core the interface is off: every page answers with a word why.
 func TestCoreModeHasNoPages(t *testing.T) {
 	b := start(t, map[string]string{"PK95_CORE_MODE": "1", "PK95_CORE_TOKEN": strings.Repeat("t", 40)})
-	for _, path := range []string{"/", "/login", "/setup", "/apps", "/profile", "/passkeys/login/options", "/user/passkeys/options", "/img/logo.svg"} {
+	for _, path := range []string{"/", "/login", "/setup", "/apps", "/profile", "/passkeys/login/options", "/user/passkeys/options", "/pk95/logos/proxapps.svg"} {
 		res, body := b.get(path)
 		if res.StatusCode != 404 || body != "PK95 ProxApps wird über PK95 Core verwaltet." || !strings.HasPrefix(res.Header.Get("Content-Type"), "text/plain") {
 			t.Errorf("%s: %d %s", path, res.StatusCode, body)

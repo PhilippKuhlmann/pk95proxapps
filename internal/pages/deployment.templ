@@ -15,7 +15,7 @@ templ singleView(c *live.Ctx, p *single) {
 		if p.polls() {
 			<div wire:poll.1500ms="refreshLive" wire:key="poll"></div>
 		}
-		@ui.Header(ui.H{Title: d.Hostname, Back: "/deployments", BackLabel: "Deployments", Badge: ui.Pill(d.Status, ""), Sub: singleFacts(d), Actions: singleActions(p)})
+		@ui.Header(p.Env, ui.H{Title: d.Hostname, Logo: App, Back: p.Link("deployments"), BackLabel: "Deployments", Badge: ui.Pill(jobState(d.Status), ""), Sub: singleFacts(d), Actions: singleActions(p)})
 		@steps(d.Steps, "m-3 sm:grid-cols-4 xl:grid-cols-8", "Fortschritt")
 		if removal := p.removal(); len(removal) > 0 {
 			<div class={ "mx-3 mt-1", heading }>Container entfernen</div>
@@ -27,7 +27,7 @@ templ singleView(c *live.Ctx, p *single) {
 		if (d.Status == "failed" || d.Status == "cancelled") && d.Error != "" {
 			@trouble(ui.When(d.Status == "cancelled", "Ausrollen abgebrochen", "Ausrollen fehlgeschlagen"), d.Error, d.Result.ContainerRemoved)
 		} else if d.Result.ContainerRemoved {
-			<div class="m-3 text-sm text-gray-600 dark:text-gray-400">Container wurde auf Proxmox entfernt.</div>
+			<div class="m-3 text-sm text-ink-2">Container wurde auf Proxmox entfernt.</div>
 		}
 		<div wire:key="columns" class="m-3 grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_24rem]">
 			<div class="flex min-w-0 flex-col gap-3">
@@ -47,13 +47,13 @@ templ singleView(c *live.Ctx, p *single) {
 				if given := p.given(); len(given) > 0 {
 					@ui.Panel(ui.P{Attrs: ui.A{"wire:key": "params"}}) {
 						<div class={ "mb-1.5", heading }>App-Einstellungen</div>
-						<table class="w-full text-sm">
+						<dl class="pk-kv">
 							for _, g := range given {
 								@ui.KV(g[0], g[1], true) {
 									@ui.Dash()
 								}
 							}
-						</table>
+						</dl>
 					}
 				}
 			</div>
@@ -73,11 +73,11 @@ templ singleFacts(d *details) {
 }
 
 templ trouble(title, reason string, removed bool) {
-	<div class="m-3 rounded-lg border border-red-200 bg-red-50 p-4 dark:border-red-900 dark:bg-red-900/20" role="alert">
-		<div class="text-sm font-medium text-red-800 dark:text-red-300">{ title }</div>
-		<div class="mt-1 text-sm text-red-700/90 wrap-anywhere dark:text-red-400/90">{ reason }</div>
+	<div class="pk-note pk-note--red m-3" role="alert">
+		<div class="text-sm font-medium text-red-text">{ title }</div>
+		<div class="mt-1 text-sm text-red-text wrap-anywhere">{ reason }</div>
 		if removed {
-			<div class="mt-2 text-sm text-red-700/90 dark:text-red-400/90">Container wurde automatisch entfernt.</div>
+			<div class="mt-2 text-sm text-red-text">Container wurde automatisch entfernt.</div>
 		}
 	</div>
 }
@@ -90,7 +90,7 @@ templ singleActions(p *single) {
 	{{ d := &p.d }}
 	if d.Active {
 		if d.CancelRequested {
-			<span class="text-sm text-amber-700 dark:text-amber-400">Abbruch angefordert …</span>
+			<span class="text-sm text-yellow-text">Abbruch angefordert …</span>
 		} else if d.Status != "removing" {
 			@ui.Button(ui.B{Type: "button", Color: "gray", Attrs: ui.Ask(ui.Q{Title: "Ausrollen abbrechen?", Text: "Der laufende Schritt wird beendet. Ein bereits angelegter Container bleibt bestehen, außer „bei Fehlschlag entfernen“ ist aktiv.", Button: "Abbrechen", OK: "$wire.cancel()"})}) {
 				@ui.Icon(ui.I{Name: "x", Class: "h-4 w-4", Stroke: "2"})
@@ -99,7 +99,7 @@ templ singleActions(p *single) {
 		}
 	} else {
 		if d.Running != "" {
-			<span class="text-sm text-cerulean-600 dark:text-cerulean-400" role="status">Container { actionsRunning[d.Running] } …</span>
+			<span class="text-sm text-blue-text" role="status">Container { actionsRunning[d.Running] } …</span>
 		} else if d.CanManage {
 			<div class="flex items-center gap-1.5">
 				@ui.IconButton(press("Starten", "play", "start"))
@@ -108,10 +108,10 @@ templ singleActions(p *single) {
 				@ui.IconButton(ui.IB{Title: "Stoppen (hart)", Icon: "stop", Tone: "red", Big: true, Attrs: ui.With(ui.A{"wire:loading.attr": "disabled", "wire:target": "action"},
 					ui.Ask(ui.Q{Title: "Container hart stoppen?", Text: "Entspricht dem Ziehen des Netzsteckers. Lieber „Herunterfahren“, wenn möglich.", Button: "Stoppen", OK: "$wire.action('stop')"}))})
 			</div>
-			<span wire:loading wire:target="action,destroyContainer" class="text-xs text-cerulean-600 dark:text-cerulean-400">wird ausgeführt …</span>
+			<span wire:loading wire:target="action,destroyContainer" class="text-xs text-blue-text">wird ausgeführt …</span>
 		}
 		if p.product != nil {
-			@ui.LinkButton(deployURL(d.AppID)+fmt.Sprint("?from=", d.ID), ui.B{Color: "gray"}) {
+			@ui.LinkButton(p.to("deploy", "app", d.AppID)+fmt.Sprint("?from=", d.ID), ui.B{Color: "gray"}) {
 				@ui.Icon(ui.I{Name: "refresh", Class: "h-4 w-4"})
 				Erneut ausrollen
 			}
@@ -133,22 +133,22 @@ const pair = "inline-flex flex-wrap items-center gap-2"
 // ready is how to reach the app once it runs.
 templ ready(p *single) {
 	{{ d := &p.d }}
-	@ui.Panel(ui.P{Class: "border-green-300! dark:border-green-800!", Attrs: ui.A{"wire:key": "ready"}}) {
+	@ui.Panel(ui.P{Class: "border-green-line!", Attrs: ui.A{"wire:key": "ready"}}) {
 		<div class="flex items-start gap-3">
-			<span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-green-100 text-green-600 dark:bg-green-900 dark:text-green-300">
+			<span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-green-bg text-green-ink">
 				@ui.Icon(ui.I{Name: "check", Class: "h-5 w-5", Stroke: "2.4"})
 			</span>
 			<div class="min-w-0 flex-1">
-				<div class="text-lg font-CoconPro text-gray-900 dark:text-gray-100">{ d.AppName } ist bereit</div>
+				<div class="text-lg font-semibold text-ink">{ d.AppName } ist bereit</div>
 				if d.Result.URL != "" {
-					<a href={ templ.URL(d.Result.URL) } target="_blank" rel="noopener noreferrer" class="mt-1 inline-flex items-center gap-1.5 font-mono text-sm text-cerulean-600 hover:text-cerulean-700 hover:underline dark:text-cerulean-400">
+					<a href={ templ.URL(d.Result.URL) } target="_blank" rel="noopener noreferrer" class="mt-1 inline-flex items-center gap-1.5 font-mono text-sm text-blue-text hover:text-blue-text hover:underline">
 						{ d.Result.URL }
 						@ui.Icon(ui.I{Name: "external", Class: "h-4 w-4"})
 					</a>
 				}
 			</div>
 		</div>
-		<table class="mt-4 w-full text-sm">
+		<dl class="pk-kv mt-4">
 			if d.Result.URL != "" {
 				@ui.KV("Adresse", "", false) {
 					@ui.Copy(d.Result.URL, "", "font-mono text-[13px]")
@@ -180,9 +180,9 @@ templ ready(p *single) {
 			@ui.KV("SSH", "", true) {
 				@ui.Copy("ssh root@"+cmp.Or(d.IP, d.Hostname), "", "")
 			}
-		</table>
+		</dl>
 		if notes := strings.TrimSpace(d.Result.Notes); notes != "" {
-			<div class="mt-4 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm leading-relaxed whitespace-pre-line text-gray-700 dark:border-gray-600 dark:bg-gray-900/40 dark:text-gray-300">{ notes }</div>
+			<div class="mt-4 rounded-lg border border-line bg-panel-2 p-3 text-sm leading-relaxed whitespace-pre-line text-ink-2">{ notes }</div>
 		}
 	}
 }
@@ -191,7 +191,7 @@ templ secret(revealed bool, value string) {
 	if revealed {
 		@ui.Copy(value, "", "font-mono text-[13px]")
 	} else {
-		<span class="font-mono tracking-widest text-gray-500">••••••••••</span>
+		<span class="font-mono tracking-widest text-muted">••••••••••</span>
 	}
 }
 
@@ -202,25 +202,25 @@ templ reveal(revealed bool) {
 	</button>
 }
 
-// console is the log. The script adds the new lines, so the page leaves it alone when it renders again. Its key and
-// that of the columns around it let the browser find it when sections above come and go: else it starts empty.
+// console is the log. The script adds the new lines, so the page leaves it alone when it renders again.
+// The keys of it and of the columns around it keep it in place when sections above it come and go.
 templ console(lines []logLine) {
-	<div wire:ignore wire:key="log" x-data={ "deploymentLog(" + ui.JS(lines) + ")" } x-on:log-lines.window="append($event.detail.lines)" class="overflow-hidden rounded-xl border border-gray-800 shadow-xs">
-		<div class="flex items-center justify-between gap-3 bg-gray-900 px-4 py-2 text-xs text-gray-400">
+	<div wire:ignore wire:key="log" x-data={ "deploymentLog(" + ui.JS(lines) + ")" } x-on:log-lines.window="append($event.detail.lines)" class="overflow-hidden rounded-xl border border-console-line shadow-xs">
+		<div class="flex items-center justify-between gap-3 bg-console px-4 py-2 text-xs text-faint">
 			<span class="inline-flex items-center gap-2 font-semibold uppercase tracking-wide">
 				@ui.Icon(ui.I{Name: "terminal", Class: "h-4 w-4"})
 				Protokoll
 			</span>
-			<button type="button" x-show="!autoscroll" x-cloak x-on:click="autoscroll = true; scrollDown()" class="rounded px-2 py-0.5 text-cerulean-300 hover:bg-gray-800">Automatisch scrollen ↓</button>
+			<button type="button" x-show="!autoscroll" x-cloak x-on:click="autoscroll = true; scrollDown()" class="rounded px-2 py-0.5 text-blue-text hover:bg-console">Automatisch scrollen ↓</button>
 		</div>
-		<div x-ref="console" x-on:scroll.passive="onScroll()" class="log-console bg-gray-950 font-mono text-xs max-h-[32rem] min-h-48 overflow-auto px-4 py-3 leading-relaxed">
+		<div x-ref="console" x-on:scroll.passive="onScroll()" class="log-console bg-console font-mono text-xs max-h-[32rem] min-h-48 overflow-auto px-4 py-3 leading-relaxed">
 			<template x-for="l in lines" :key="l.id">
 				<div class="flex gap-3" :class="lineClass(l)">
-					<span class="shrink-0 select-none text-gray-600" x-text="l.time"></span>
+					<span class="shrink-0 select-none text-ink-2" x-text="l.time"></span>
 					<span class="min-w-0 whitespace-pre-wrap wrap-anywhere" x-text="l.message"></span>
 				</div>
 			</template>
-			<div x-show="!lines.length" class="text-gray-500">Noch keine Ausgabe.</div>
+			<div x-show="!lines.length" class="text-muted">Noch keine Ausgabe.</div>
 		</div>
 	</div>
 }
@@ -233,7 +233,7 @@ templ container(p *single) {
 	}}
 	@ui.Panel(ui.P{Attrs: ui.A{"wire:key": "container"}}) {
 		<div class={ "mb-1.5", heading }>Container</div>
-		<table class="w-full text-sm">
+		<dl class="pk-kv">
 			@ui.KV("Node", d.Node, false) {
 				@ui.Dash()
 			}
@@ -243,7 +243,7 @@ templ container(p *single) {
 				if d.IP != "" {
 					@ui.Copy(d.IP, "", "")
 					if s.Net.Mode == "static" && s.Net.Prefix != "" {
-						{ " /" + string(s.Net.Prefix) }
+						{ "/" + string(s.Net.Prefix) }
 					}
 				} else if s.Net.Mode == "dhcp" {
 					DHCP
@@ -267,7 +267,7 @@ templ container(p *single) {
 					· Firewall
 				}
 				if s.Net.DNS != "" || s.Net.SearchDomain != "" {
-					<span class="block text-xs text-gray-500 dark:text-gray-400">
+					<span class="block text-xs text-muted">
 						DNS { cmp.Or(s.Net.DNS, "–") }
 						if s.Net.SearchDomain != "" {
 							· { s.Net.SearchDomain }
@@ -280,7 +280,7 @@ templ container(p *single) {
 			@ui.KV("Tags", s.Tags, true) {
 				@ui.Dash()
 			}
-		</table>
+		</dl>
 	}
 }
 
@@ -297,19 +297,19 @@ templ singleUpdates(p *single) {
 			<div class="flex items-center gap-2">
 				@ui.IconButton(ui.IB{Title: "Auf Updates prüfen", Icon: "refresh", Big: true, Attrs: ui.A{"wire:click": "checkUpdates"}})
 				if d.RollingBack {
-					<span class="text-xs text-cerulean-600 dark:text-cerulean-400" role="status">wird zurückgerollt …</span>
+					<span class="text-xs text-blue-text" role="status">wird zurückgerollt …</span>
 				} else if !d.UpdateActive {
 					@ui.Button(ui.B{Type: "button", Size: "sm", Color: ui.When(d.HasUpdates, "", "gray"), Label: "Aktualisieren", Attrs: updateOne(d.Hostname, "startUpdate()")})
 				}
 			</div>
 		</div>
-		<table class="mt-2 w-full text-sm">
+		<dl class="pk-kv mt-2">
 			@ui.KV("App-Version", cmp.Or(d.Version, "—"), true)
 			@ui.KV("Neueste Version", "", true) {
 				if d.Latest != "" {
 					{ d.Latest }
 					if d.AppUpdate {
-						<span class="ml-1 rounded bg-cerulean-100 px-1.5 py-0.5 text-[11px] font-semibold text-cerulean-800 dark:bg-cerulean-900 dark:text-cerulean-200">Update</span>
+						<span class="pk-tag ml-1">Update</span>
 					}
 				} else {
 					@ui.Dash()
@@ -323,13 +323,13 @@ templ singleUpdates(p *single) {
 				@ui.KV("Debian-Pakete", "aktuell", false)
 			}
 			@ui.KV("Geprüft", ui.When(d.Checked == 0, "nie", when(d.Checked)), true)
-		</table>
+		</dl>
 		if d.CheckError != "" {
-			<div class="mt-2 text-xs text-red-600 wrap-anywhere dark:text-red-400">{ d.CheckError }</div>
+			<div class="mt-2 text-xs text-red-text wrap-anywhere">{ d.CheckError }</div>
 		}
 		if len(d.Runs) > 0 {
 			<div class={ "mt-4 mb-1.5", heading }>Verlauf</div>
-			<ul class="divide-y divide-gray-100 dark:divide-gray-700">
+			<ul class="divide-y divide-line-soft">
 				for _, r := range d.Runs {
 					@pastRun(p, &r)
 				}
@@ -342,9 +342,9 @@ templ pastRun(p *single, r *run) {
 	<li wire:key={ fmt.Sprint("run-", r.ID) } class="py-2">
 		<div class="flex items-center justify-between gap-2">
 			@runPill(r)
-			<span class="font-mono text-xs text-gray-500 dark:text-gray-400">{ when(r.ended()) }</span>
+			<span class="font-mono text-xs text-muted">{ when(r.ended()) }</span>
 		</div>
-		<div class="mt-1 text-xs text-gray-600 dark:text-gray-300">
+		<div class="mt-1 text-xs text-ink-2">
 			if r.Active {
 				{ r.StepLabel } …
 			} else {
@@ -360,11 +360,11 @@ templ pastRun(p *single, r *run) {
 			}
 		</div>
 		if r.Error != "" {
-			<div class="mt-1 text-xs text-red-600 wrap-anywhere dark:text-red-400">{ r.Error }</div>
+			<div class="mt-1 text-xs text-red-text wrap-anywhere">{ r.Error }</div>
 		}
 		if r.Snapshot != "" && r.SnapshotExists && !r.Active && !p.d.UpdateActive {
 			<div class="mt-1 flex items-center justify-between gap-2">
-				<span class="font-mono text-[11px] text-gray-500 dark:text-gray-400">{ r.Snapshot }</span>
+				<span class="font-mono text-[11px] text-muted">{ r.Snapshot }</span>
 				<button
 					type="button"
 					class={ "text-xs", link }
@@ -380,10 +380,10 @@ templ pastRun(p *single, r *run) {
 
 // ---- live state --------------------------------------------------------------------------------
 templ statusWaits() {
-	<div class="rounded-xl border border-gray-200 bg-white p-5 shadow-xs dark:border-gray-700 dark:bg-gray-800">
+	<div class="pk-panel">
 		<div class={ "mb-1.5", heading }>Live-Status</div>
-		<div class="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
-			<span class="h-2.5 w-2.5 rounded-full bg-gray-300 animate-pulse dark:bg-gray-600"></span>wird abgefragt …
+		<div class="flex items-center gap-2 text-sm text-muted">
+			<span class="h-2.5 w-2.5 rounded-full bg-track animate-pulse"></span>wird abgefragt …
 		</div>
 	</div>
 }
@@ -391,11 +391,11 @@ templ statusWaits() {
 func statusTone(status string) string {
 	switch status {
 	case "running":
-		return "bg-emerald-500"
+		return "bg-green"
 	case "stopped":
-		return "bg-gray-400"
+		return "bg-faint"
 	}
-	return "bg-amber-500"
+	return "bg-yellow"
 }
 
 func statusWord(status string) string {
@@ -409,25 +409,25 @@ func statusWord(status string) string {
 }
 
 templ statusView(s *state) {
-	<div class="rounded-xl border border-gray-200 bg-white p-5 shadow-xs dark:border-gray-700 dark:bg-gray-800">
+	<div class="pk-panel">
 		<div class="mb-1.5 flex items-center justify-between gap-2">
 			<span class={ heading }>Live-Status</span>
-			<button type="button" wire:click="$refresh" data-tip="Aktualisieren" aria-label="Aktualisieren" class="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-cerulean-600 dark:hover:bg-gray-700">
+			<button type="button" wire:click="$refresh" data-pk-tip="Aktualisieren" aria-label="Aktualisieren" class="rounded-lg p-1 text-faint hover:bg-hover hover:text-blue-text">
 				@ui.Icon(ui.I{Name: "refresh", Class: "h-4 w-4", Attrs: ui.A{"wire:loading.class": "animate-spin"}})
 			</button>
 		</div>
 		if s.Status == "" {
-			<div class="text-sm text-gray-500 dark:text-gray-400">—</div>
+			<div class="text-sm text-muted">—</div>
 		} else {
 			<div class="flex items-center gap-2 text-sm">
 				<span class={ "h-2.5 w-2.5 shrink-0 rounded-full", statusTone(s.Status) }></span>
-				<span class="font-medium text-gray-900 dark:text-gray-100">{ statusWord(s.Status) }</span>
+				<span class="font-medium text-ink">{ statusWord(s.Status) }</span>
 				if s.Status == "running" && s.Uptime != nil {
-					<span class="text-xs text-gray-500 dark:text-gray-400">seit { format.Uptime(*s.Uptime) }</span>
+					<span class="text-xs text-muted">seit { format.Uptime(*s.Uptime) }</span>
 				}
 			</div>
 			if s.Error != "" {
-				<div class="mt-1 text-xs text-amber-700 wrap-anywhere dark:text-amber-400">{ s.Error }</div>
+				<div class="mt-1 text-xs text-yellow-text wrap-anywhere">{ s.Error }</div>
 			} else if s.Status == "running" {
 				<div class="mt-3 flex flex-col gap-1.5">
 					@usageBar("CPU", share(s.CPU, 1))
@@ -437,7 +437,7 @@ templ statusView(s *state) {
 						@usageBar("RAM", nil)
 					}
 				</div>
-				<div class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+				<div class="mt-1.5 text-xs text-muted">
 					{ volume(s.Mem) } von { volume(s.MaxMem) }
 					if s.CPUs != nil {
 						· { fmt.Sprint(*s.CPUs) } vCPU

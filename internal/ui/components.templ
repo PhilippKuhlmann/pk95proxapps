@@ -8,9 +8,25 @@ import (
 
 // Icon draws a Heroicons outline icon.
 templ Icon(i I) {
-	<svg class={ cls(when(i.Own, "", "w-5 h-5"), i.Class) } { i.Attrs... } fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width={ when(i.Stroke == "", "1.5", i.Stroke) } aria-hidden="true">
-		<path stroke-linecap="round" stroke-linejoin="round" d={ iconPath(i.Name) }></path>
+	<svg class={ cls("pk-icon", i.Class) } { i.Attrs... } viewBox="0 0 24 24" aria-hidden="true"
+		if i.Stroke != "" {
+			style={ "stroke-width: " + i.Stroke }
+		}
+	>
+		<path d={ iconPath(i.Name) }></path>
 	</svg>
+}
+
+// AppLogo is the logo of a PK95 app, or its icon in a tile of the same size. Decorative: the name
+// always stands next to it.
+templ AppLogo(env *Env, id string, size int, class string) {
+	if svg := env.logo(id, size, class); svg != "" {
+		@templ.Raw(svg)
+	} else {
+		<span class={ cls("inline-flex shrink-0 items-center justify-center rounded-md bg-gray-bg text-gray-ink", class) } style={ "width: " + px(size) + "px; height: " + px(size) + "px" } aria-hidden="true" data-app-logo-fallback={ id }>
+			@Icon(I{Name: env.icon(id), Class: "h-3/5 w-3/5"})
+		</span>
+	}
 }
 
 templ Button(b B) {
@@ -21,7 +37,6 @@ templ Button(b B) {
 		if b.Loading != "" {
 			wire:loading.delay.short.attr="aria-busy"
 			wire:target={ b.Loading }
-			data-busy-button={ when(b.Color == "gray", "dark", "light") }
 		}
 	>
 		if b.Label != "" {
@@ -32,10 +47,21 @@ templ Button(b B) {
 	</button>
 }
 
-// Input is a text field; type, name and wire:model come with the attributes.
+// Input is a text field; type, name and wire:model come with the attributes. The script of the design draws numbers,
+// dates and times itself: their width stands on an element around them.
 templ Input(i In) {
+	if i.drawn() && i.Class != "" {
+		<div class={ i.Class }>
+			@input(i, "")
+		</div>
+	} else {
+		@input(i, i.Class)
+	}
+}
+
+templ input(i In, class string) {
 	<input
-		class={ cls("rounded-lg shadow-xs dark:bg-gray-700 dark:text-gray-100 disabled:opacity-60", when(live.ErrorsFrom(ctx).Has(i.Field), inputWrong, inputOK), i.Class) }
+		class={ cls("pk-input", class) }
 		if live.ErrorsFrom(ctx).Has(i.Field) {
 			aria-invalid="true"
 		}
@@ -43,9 +69,24 @@ templ Input(i In) {
 	/>
 }
 
+// Select is a dropdown; the script of the design draws it. The class stands on an element around it.
 templ Select(i In) {
+	if i.Class != "" {
+		<div class={ i.Class }>
+			@pick(i) {
+				{ children... }
+			}
+		</div>
+	} else {
+		@pick(i) {
+			{ children... }
+		}
+	}
+}
+
+templ pick(i In) {
 	<select
-		class={ cls(selectClass, when(live.ErrorsFrom(ctx).Has(i.Field), inputWrong, selectOK), i.Class) }
+		class="pk-input"
 		if live.ErrorsFrom(ctx).Has(i.Field) {
 			aria-invalid="true"
 		}
@@ -57,13 +98,17 @@ templ Select(i In) {
 
 // Password is a password field with an eye to show it.
 templ Password(id, name, autocomplete string) {
-	<div class="relative mt-1.5" x-data="{ show: false }">
-		@Input(In{Field: name, Class: "block w-full pr-10", Attrs: A{"id": id, "name": name, "type": "password", "autocomplete": autocomplete, "x-bind:type": "show ? 'text' : 'password'", "required": true}})
-		<button type="button" x-on:click="show = !show" tabindex="-1" x-bind:aria-label="show ? 'Passwort verbergen' : 'Passwort anzeigen'" class="absolute inset-y-0 right-0 flex items-center px-3 text-gray-400 hover:text-cerulean-600 focus:outline-hidden dark:text-gray-500 dark:hover:text-gray-300">
-			@Icon(I{Name: "eye", Class: "h-5 w-5", Stroke: "1.7", Attrs: A{"x-show": "!show"}})
-			@Icon(I{Name: "eye-off", Class: "h-5 w-5", Stroke: "1.7", Attrs: A{"x-show": "show", "x-cloak": true}})
-		</button>
+	<div class="pk-inputwrap">
+		@Input(In{Field: name, Attrs: A{"id": id, "name": name, "type": "password", "autocomplete": autocomplete, "required": true}})
+		@eye()
 	</div>
+}
+
+// eye shows what is typed into the password field before it.
+templ eye() {
+	<button type="button" class="pk-iconbtn" data-pk-password aria-pressed="false" aria-label="Eingabe anzeigen" tabindex="-1">
+		@Icon(I{Name: "eye"})
+	</button>
 }
 
 // FieldError shows the messages of a field below it, or as a banner above a form.
@@ -77,61 +122,57 @@ templ Banner(texts ...string) {
 }
 
 templ messages(list []string, class string, banner bool) {
-	if len(list) > 0 {
-		<p role={ when(banner, "alert", "status") } aria-live="polite" class={ errorClass(class, banner) }>
-			<svg class={ when(banner, "mt-0.5 h-4 w-4", "mt-0.5 h-3.5 w-3.5") + " shrink-0" } xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-				<path fill-rule="evenodd" d="M18 10A8 8 0 11 2 10a8 8 0 0116 0zm-9-4a1 1 0 012 0v5a1 1 0 01-2 0V6zm1 9a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5z" clip-rule="evenodd"></path>
-			</svg>
-			<span class="flex flex-col gap-0.5">
+	if len(list) > 0 && banner {
+		<div role="alert" class={ cls("pk-note pk-note--red pk-note--slim", when(ownMargin.MatchString(class), "", "mb-4"), class) }>
+			@Icon(I{Name: "warn"})
+			<div>
 				for _, m := range list {
-					<span>{ m }</span>
+					<span class="block">{ m }</span>
+				}
+			</div>
+		</div>
+	} else if len(list) > 0 {
+		<span role="status" aria-live="polite" class={ cls("pk-error", class) }>
+			@Icon(I{Name: "warn"})
+			<span>
+				for _, m := range list {
+					<span class="block">{ m }</span>
 				}
 			</span>
-		</p>
+		</span>
 	}
 }
 
 templ Label(text, forID string, required bool) {
 	<label
-		class="block font-medium text-sm text-gray-900 dark:text-gray-100"
+		class={ cls("pk-label", when(required, "pk-label--required", "")) }
 		if forID != "" {
 			for={ forID }
 		}
-	>
-		{ text }@star(required)
-	</label>
-}
-
-templ star(required bool) {
-	if required {
-		<span class="ml-0.5 text-red-500" aria-hidden="true">*</span>
-	}
-}
-
-// GuestLabel is the label on the pages without sign-in: capitals like the port lists elsewhere.
-templ GuestLabel(text, forID string) {
-	<label for={ forID } class="block font-mono text-[11px] uppercase tracking-[0.12em] text-gray-500 dark:text-gray-400">{ text }</label>
+	>{ text }</label>
 }
 
 // Field is a field with its label and messages. The key keeps it, with what was typed, when others come and go.
 templ Field(f F) {
 	<div
-		class={ cls("flex min-w-0 flex-col", f.Class) }
+		class={ cls("pk-field", f.Class) }
 		if key := cmp.Or(f.Key, f.For); key != "" {
 			wire:key={ key }
 		}
 	>
-		<div class="flex min-h-5 items-center justify-between gap-2">
-			@Label(f.Label, f.For, f.Required)
-			if f.Badge != nil {
+		if f.Badge != nil {
+			<div class="flex items-center justify-between gap-2">
+				@Label(f.Label, f.For, f.Required)
 				<span class="flex shrink-0 items-center gap-1.5">
 					@f.Badge
 				</span>
-			}
-		</div>
+			</div>
+		} else {
+			@Label(f.Label, f.For, f.Required)
+		}
 		{ children... }
 		if f.Help != "" {
-			<span class="mt-1 block text-xs text-gray-500 dark:text-gray-400">{ f.Help }</span>
+			<span class="pk-help">{ f.Help }</span>
 		}
 		if f.Below != nil {
 			@f.Below
@@ -142,36 +183,46 @@ templ Field(f F) {
 	</div>
 }
 
-// Panel is the surface a section stands on.
-templ Panel(p P) {
-	<div class={ cls("rounded-xl border border-gray-200 bg-white shadow-xs dark:border-gray-700 dark:bg-gray-800", when(p.Flat, "", "p-5"), p.Class) } { p.Attrs... }>
+// FormActions are the buttons below a form: on the right, the main one last.
+templ FormActions(class string) {
+	<div class={ cls("pk-actions pk-actions--end", class) }>
 		{ children... }
 	</div>
 }
 
-templ Header(h H) {
-	<div class="flex flex-wrap w-full items-center justify-between gap-3 px-3 pt-4 pb-1">
-		<div class="flex min-w-0 flex-col">
+// Panel is the surface a section stands on.
+templ Panel(p P) {
+	<div class={ cls("pk-panel", when(p.Flat, "pk-panel--flush", ""), p.Class) } { p.Attrs... }>
+		{ children... }
+	</div>
+}
+
+templ Header(env *Env, h H) {
+	<div class="pk-pagehead px-3 pt-4">
+		<div>
 			if h.Back != "" {
-				<a href={ templ.URL(h.Back) } class="mb-1 inline-flex w-fit items-center gap-1 text-sm text-gray-500 hover:text-cerulean-600 dark:text-gray-400 dark:hover:text-cerulean-400">
-					@Icon(I{Name: "back", Class: "h-4 w-4", Stroke: "2"})
+				<a href={ templ.URL(h.Back) } class="pk-back mb-1">
+					@Icon(I{Name: "back"})
 					{ when(h.BackLabel == "", "Zurück", h.BackLabel) }
 				</a>
 			}
-			<h1 class="flex flex-wrap items-center gap-3 text-2xl font-CoconPro text-gray-900 dark:text-gray-100">
+			<h1>
+				if h.Logo != "" {
+					@AppLogo(env, h.Logo, 28, "")
+				}
 				{ h.Title }
 				if h.Badge != nil {
 					@h.Badge
 				}
 			</h1>
 			if h.Sub != nil {
-				<div class="mt-0.5 text-sm text-gray-500 dark:text-gray-400">
+				<div class="pk-muted mt-0.5">
 					@h.Sub
 				</div>
 			}
 		</div>
 		if h.Actions != nil {
-			<div class="flex flex-wrap items-center gap-2 sm:gap-3">
+			<div class="pk-actions">
 				@h.Actions
 			</div>
 		}

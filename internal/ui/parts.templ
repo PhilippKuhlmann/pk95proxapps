@@ -1,49 +1,37 @@
 package ui
 
 import (
+	"pk95proxapps/internal/format"
 	"pk95proxapps/internal/live"
+	"time"
 )
 
 // Pill is the state of an app, a deployment or an update.
 templ Pill(status, class string) {
 	{{ p := pillOf(status) }}
-	<span class={ cls("inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide whitespace-nowrap", p.class, class) }>
-		if p.busy {
-			<span class="h-1.5 w-1.5 rounded-full bg-cerulean-500 animate-pulse" aria-hidden="true"></span>
-		} else if status == "running" {
-			<span class="h-1.5 w-1.5 rounded-full bg-green-500" aria-hidden="true"></span>
-		}
-		{ p.label }
-	</span>
+	<span class={ cls("pk-badge", when(p.tone == "", "", "pk-badge--"+p.tone), when(p.busy, "pk-badge--busy", ""), class) }>{ p.label }</span>
 }
 
 // Empty is a list without entries; the children are a way out.
 templ Empty(message string) {
-	<div class="m-3 flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-gray-300 bg-white/50 px-6 py-12 text-center dark:border-gray-700 dark:bg-gray-800/40">
-		<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.3" stroke="currentColor" class="h-10 w-10 text-gray-300 dark:text-gray-600" aria-hidden="true">
-			<path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z"></path>
-		</svg>
-		<div class="text-sm text-gray-500 dark:text-gray-400">{ message }</div>
+	<div class="pk-empty m-3">
+		@Icon(I{Name: "box"})
+		<div>{ message }</div>
 		{ children... }
 	</div>
 }
 
 // Callout is a remark (blue) or a warning (yellow).
 templ Callout(c Note) {
-	<div
-		class={ cls("flex flex-wrap items-center justify-between gap-3 p-4 shadow-xs transition rounded-xl border", when(c.Warn,
-			"border-amber-300 bg-amber-50 dark:border-amber-700/60 dark:bg-amber-900/20",
-			"border-cerulean-200 bg-cerulean-50 hover:border-cerulean-400 dark:bg-cerulean-900/10 dark:border-cerulean-800 dark:hover:border-cerulean-600"), c.Class) }
-		{ c.Attrs... }
-	>
-		<div class="min-w-0 flex-1">
-			<div class={ "font-DINPro-bold", when(c.Warn, "text-amber-900 dark:text-amber-200", "text-cerulean-900 dark:text-cerulean-200") }>{ c.Title }</div>
-			<div class={ "text-sm", when(c.Warn, "text-amber-800 dark:text-amber-300", "text-cerulean-700 dark:text-cerulean-400") }>
-				{ children... }
-			</div>
+	<div class={ cls("pk-note", when(c.Warn, "pk-note--yellow", ""), when(c.Bad, "pk-note--red", ""), c.Class) } { c.Attrs... }>
+		<div>
+			if c.Title != "" {
+				<b>{ c.Title }</b>
+			}
+			{ children... }
 		</div>
 		if c.Actions != nil {
-			<div class="flex shrink-0 items-center gap-2">
+			<div class="pk-actions">
 				@c.Actions
 			</div>
 		}
@@ -52,17 +40,20 @@ templ Callout(c Note) {
 
 // Alert is an error text in a red box.
 templ Alert(text, class string) {
-	<div class={ cls("rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300", class) } role="alert">{ text }</div>
+	<div class={ cls("pk-note pk-note--red pk-note--slim", class) } role="alert">
+		@Icon(I{Name: "warn"})
+		<div>{ text }</div>
+	</div>
 }
 
 // Checkbox with its label; the attributes go to the input.
 templ Checkbox(label, help string, attrs A) {
-	<label class="mt-1 inline-flex items-start gap-2">
-		<input type="checkbox" class="mt-0.5 rounded border-gray-300 text-cerulean-600 focus:ring-cerulean-500 dark:border-gray-600 dark:bg-gray-700" { attrs... }/>
-		<span class="text-sm text-gray-700 dark:text-gray-300">
+	<label class="pk-check">
+		<input type="checkbox" { attrs... }/>
+		<span>
 			{ label }
 			if help != "" {
-				<span class="block text-xs text-gray-500 dark:text-gray-400">{ help }</span>
+				<small>{ help }</small>
 			}
 		</span>
 	</label>
@@ -72,11 +63,11 @@ templ Checkbox(label, help string, attrs A) {
 // screen readers; with Href it is a link.
 templ IconButton(b IB) {
 	if b.Href != "" {
-		<a href={ templ.URL(b.Href) } data-tip={ b.Title } aria-label={ b.Title } class={ b.class() } { b.Attrs... }>
+		<a href={ templ.URL(b.Href) } data-pk-tip={ b.Title } aria-label={ b.Title } class={ b.class() } { b.Attrs... }>
 			@Icon(I{Name: b.Icon, Class: b.icon(), Stroke: b.Stroke})
 		</a>
 	} else {
-		<button type="button" data-tip={ b.Title } aria-label={ b.Title } class={ b.class() } { b.Attrs... }>
+		<button type="button" data-pk-tip={ b.Title } aria-label={ b.Title } class={ b.class() } { b.Attrs... }>
 			if b.Busy != "" {
 				@Icon(I{Name: b.Icon, Class: b.icon(), Stroke: b.Stroke, Attrs: A{"wire:loading.remove": true, "wire:target": b.Busy}})
 				@Icon(I{Name: "refresh", Class: b.icon() + " animate-spin", Attrs: A{"wire:loading": true, "wire:target": b.Busy}})
@@ -98,31 +89,143 @@ templ LinkButton(href string, b B) {
 	</a>
 }
 
-// KV is a row of a small table; without a value the children stand there.
+// Loading is an area that dims while one of the actions or fields in target loads. quiet = without the
+// spinner, for areas whose button spins itself.
+templ Loading(target, class string, quiet bool, attrs A) {
+	<div class={ cls("loading-area", when(quiet, "loading-quiet", ""), class) } wire:loading.delay.short.attr="aria-busy" wire:target={ target } data-loading-area { attrs... }>
+		{ children... }
+	</div>
+}
+
+// KV is a row of a <dl class="pk-kv">; without a value the children stand there.
 templ KV(label, value string, mono bool) {
-	<tr class="border-b border-gray-100 last:border-0 dark:border-gray-700/50">
-		<td class="py-1.5 pr-6 align-top text-gray-500 dark:text-gray-400 whitespace-nowrap">{ label }</td>
-		<td class={ cls("py-1.5 wrap-anywhere text-gray-900 dark:text-gray-100", when(mono, "font-mono text-[13px]", "")) }>
+	<div>
+		<dt>{ label }</dt>
+		<dd class={ when(mono, "pk-mono", "") }>
 			if value != "" {
 				{ value }
 			} else {
 				{ children... }
 			}
-		</td>
-	</tr>
+		</dd>
+	</div>
 }
 
 // Dash stands for "nothing there".
 templ Dash() {
-	<span class="text-gray-500 dark:text-gray-400">—</span>
+	<span class="pk-muted">—</span>
 }
 
 // Section divides a form.
 templ Section(title string, first bool) {
-	<div class={ cls("flex flex-wrap items-center justify-between gap-2", when(first, "mt-4", "border-t border-gray-100 pt-4 mt-6 dark:border-gray-700")) }>
-		<span class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{ title }</span>
+	<div class={ cls("flex flex-wrap items-center justify-between gap-2", when(first, "mt-4", "border-t border-line-soft pt-4 mt-6")) }>
+		<h3 class="font-bold">{ title }</h3>
 		{ children... }
 	</div>
+}
+
+// Modal is a form over the page. The page has it while something is edited; the script ("modal" in app.js) puts it
+// on top, sets the focus and asks before typed changes are lost. "open" always stands in the markup, otherwise the
+// next update of the page would close it. Only X and "Abbrechen" close it, not Esc and no click beside it.
+templ Modal(m M) {
+	<dialog
+		open
+		wire:key={ m.Key }
+		class={ "pk-dialog", m.width() }
+		x-data={ "modal(" + js(map[string]string{"close": when(m.Close == "", "cancel", m.Close)}) + ")" }
+		aria-labelledby={ m.id() + "-title" }
+		data-modal
+	>
+		<div class="pk-dialog__head">
+			<h2 id={ m.id() + "-title" } class="pk-dialog__title flex min-w-0 flex-wrap items-center gap-2">
+				{ m.Title }
+				if m.Badge != nil {
+					@m.Badge
+				}
+			</h2>
+			<button type="button" x-on:click="requestClose()" aria-label="Schließen" class="pk-iconbtn">
+				@Icon(I{Name: "x"})
+			</button>
+		</div>
+		if m.Submit != "" {
+			<form wire:submit={ m.Submit + when(m.Secrets, "(secrets())", "") }>
+				<div x-ref="body" class="pk-dialog__body [&>*:first-child]:mt-0" x-on:input="dirty = true" x-on:change="dirty = true">
+					{ children... }
+				</div>
+				@modalFoot(m)
+			</form>
+		} else {
+			<div class="pk-dialog__part">
+				<div x-ref="body" class="pk-dialog__body [&>*:first-child]:mt-0">
+					{ children... }
+				</div>
+				@modalFoot(m)
+			</div>
+		}
+	</dialog>
+}
+
+templ modalFoot(m M) {
+	<div class="pk-dialog__foot">
+		if m.Actions != nil {
+			<div class="pk-actions mr-auto">
+				@m.Actions
+			</div>
+		}
+		if m.Submit != "" {
+			@Button(B{Type: "button", Color: "gray", Label: "Abbrechen", Attrs: A{"x-on:click": "requestClose()"}})
+			@Button(B{Label: when(m.SaveLabel == "", "Speichern", m.SaveLabel), Attrs: A{"wire:loading.attr": "disabled", "wire:target": m.Submit}})
+		} else {
+			@Button(B{Type: "button", Color: "gray", Label: "Schließen", Attrs: A{"x-on:click": "requestClose()"}})
+		}
+	</div>
+}
+
+// Combobox is a dropdown whose options come as a list, with a search field when there are many. Like every
+// <select> the script of the design draws it.
+templ Combobox(c C) {
+	<div class={ cls("min-w-0", c.Class) }>
+		<select
+			class="pk-input"
+			aria-label={ c.Label }
+			data-placeholder={ c.placeholder() }
+			data-pk-search={ when(c.search(), "ja", "nein") }
+			if c.Many != "" {
+				data-many={ c.Many }
+			}
+			if c.Multiple {
+				multiple
+			}
+			if live.ErrorsFrom(ctx).Has(c.Model) {
+				aria-invalid="true"
+			}
+			{ c.Attrs... }
+		>
+			if !c.Multiple {
+				<option value="" hidden?={ c.Reset == "" }>{ when(c.Reset == "", c.placeholder(), c.Reset) }</option>
+			}
+			for _, group := range c.groups() {
+				if group[0].Group == "" {
+					@choices(group)
+				} else {
+					<optgroup label={ group[0].Group }>
+						@choices(group)
+					</optgroup>
+				}
+			}
+		</select>
+	</div>
+}
+
+templ choices(list []Option) {
+	for _, o := range list {
+		<option
+			value={ o.Value }
+			if o.Hint != "" {
+				data-hint={ o.Hint }
+			}
+		>{ o.Label }</option>
+	}
 }
 
 // TextField is an input with its label; the model names the field for errors too.
@@ -132,15 +235,33 @@ templ TextField(t T) {
 	}
 }
 
+// Choice is a dropdown with its label.
+templ Choice(t T, options []Option) {
+	@Field(F{Label: t.Label, For: t.ID, Field: t.Model, Help: t.Help, Required: t.Required, Class: t.Class}) {
+		@Select(In{Field: t.Model, Class: "mt-1", Attrs: With(A{"id": t.ID, t.model(): t.Model}, t.Attrs)}) {
+			for _, o := range options {
+				<option value={ o.Value }>{ o.Label }</option>
+			}
+		}
+	}
+}
+
+// CopyButton copies what the script expr gives. The element around it holds "copied" (x-data).
+templ CopyButton(title, expr string) {
+	<button type="button" data-pk-tip={ title } aria-label={ title } class="pk-iconbtn" x-on:click={ "$kopieren(" + expr + ")" }>
+		@Icon(I{Name: "copy", Attrs: A{"x-show": "! copied"}})
+		@Icon(I{Name: "check", Class: "text-green-text", Attrs: A{"x-show": "copied", "x-cloak": true}})
+	</button>
+}
+
 // Copy is a value with a small button to copy it. With an expr text and copy follow that script; the value
 // shows until it runs.
 templ Copy(value, expr, class string) {
 	if value == "" && expr == "" {
 		@Dash()
 	} else {
-		<span x-data="{ copied: false }" class={ cls("inline-flex items-center gap-1.5 min-w-0", class) }>
+		<span x-data="{ copied: false }" class={ cls("pk-copyvalue", class) }>
 			<span
-				class="min-w-0 wrap-anywhere"
 				if expr != "" {
 					x-text={ expr }
 				}
@@ -152,17 +273,30 @@ templ Copy(value, expr, class string) {
 
 // CopyOnly is the small button of Copy for a value that stands elsewhere.
 templ CopyOnly(value string) {
-	<span x-data="{ copied: false }" class="inline-flex items-center gap-1.5 min-w-0">
+	<span x-data="{ copied: false }" class="pk-copyvalue">
 		@copyIcon(js(value))
 	</span>
 }
 
 // copyIcon copies what expr gives; the element around it has "copied".
 templ copyIcon(expr string) {
-	<button type="button" data-tip="Kopieren" aria-label="Kopieren" x-on:click={ "$kopieren(" + expr + ")" } class="shrink-0 text-gray-400 hover:text-cerulean-600 dark:text-gray-500 dark:hover:text-gray-300 focus:outline-hidden">
-		@Icon(I{Name: "copy", Class: "w-4 h-4", Own: true, Attrs: A{"x-show": "!copied"}})
-		@Icon(I{Name: "check", Class: "w-4 h-4 text-green-600 dark:text-green-400", Own: true, Stroke: "1.8", Attrs: A{"x-show": "copied", "x-cloak": true}})
+	<button type="button" data-pk-tip="Kopieren" aria-label="Kopieren" x-on:click={ "$kopieren(" + expr + ")" } class="pk-iconbtn">
+		@Icon(I{Name: "copy", Attrs: A{"x-show": "!copied"}})
+		@Icon(I{Name: "check", Attrs: A{"x-show": "copied", "x-cloak": true}})
 	</button>
+}
+
+// Command is a command or the content of a file to copy, "" = without a caption.
+templ Command(text, caption string) {
+	<div class="mt-2">
+		if caption != "" {
+			<div class="pk-help mb-1">{ caption }</div>
+		}
+		<div class="pk-command" x-data="{ copied: false }">
+			<pre data-command>{ text }</pre>
+			@copyIcon(js(text))
+		</div>
+	</div>
 }
 
 // TextArea is a text of several lines with its label, in a monospaced font: there a wrong character shows.
@@ -174,18 +308,109 @@ templ TextArea(t T, rows int) {
 			if live.ErrorsFrom(ctx).Has(t.Model) {
 				aria-invalid="true"
 			}
-			class={ "mt-1 w-full min-w-0 resize-y font-mono text-xs leading-relaxed rounded-lg shadow-xs dark:bg-gray-700 dark:text-gray-100", when(live.ErrorsFrom(ctx).Has(t.Model), inputWrong, inputOK), t.Look }
+			class={ cls("pk-input pk-mono", t.Look) }
 			{ With(A{"id": t.ID, t.model(): t.Model}, t.Attrs)... }
 		></textarea>
 	}
 }
 
-
-// Loading is an area that dims while one of the actions or fields in target loads. quiet = without the
-// spinner, for areas whose button spins itself.
-templ Loading(target, class string, quiet bool, attrs A) {
-	<div class={ cls("loading-area", when(quiet, "loading-quiet", ""), class) } wire:loading.delay.short.attr="aria-busy" wire:target={ target } data-loading-area { attrs... }>
-		{ children... }
+// Segments are buttons of which one is chosen. The clicked one looks chosen at once.
+templ Segments(s S) {
+	<div
+		class={ cls("pk-segments", s.Class) }
+		role="group"
+		aria-label={ s.Label }
+		wire:loading.delay.short.attr="aria-busy"
+		wire:target={ when(s.Action != "", s.Action, s.Model) }
+	>
+		for _, o := range s.Options {
+			<button type="button" wire:click={ s.call(o.Value) } aria-pressed={ when(o.Value == s.Active, "true", "false") } class={ s.Button }>{ o.Label }</button>
+		}
 	</div>
 }
 
+// Secret is a write-only field. Its input is left alone (wire:ignore) when the page renders again, so a typed
+// value stays.
+templ Secret(w W) {
+	{{
+		input := A{"id": w.ID, "data-secret": w.Name, "spellcheck": "false"}
+		if w.Placeholder != "" {
+			input["placeholder"] = w.Placeholder
+		}
+		if live.ErrorsFrom(ctx).Has(w.Field) {
+			input["aria-invalid"] = "true"
+		}
+	}}
+	<div data-secret-field={ w.Name } data-secret-state={ w.shown() }>
+		switch w.shown() {
+			case SecretCleared:
+				<div class="flex min-h-[42px] flex-wrap items-center gap-x-3 gap-y-1" wire:key="cleared">
+					<span class="text-yellow-text">Wird beim Speichern entfernt.</span>
+					<button type="button" wire:click={ w.Restore } class="pk-link">Rückgängig</button>
+				</div>
+			case SecretSet:
+				<div class="flex min-h-[42px] flex-wrap items-center gap-x-3 gap-y-1" wire:key="set">
+					<span class="pk-tag pk-tag--green">
+						@Icon(I{Name: "check"})
+						gesetzt
+					</span>
+					<button type="button" wire:click={ w.Change } class="pk-link" data-secret-change>Ändern</button>
+					if w.Remove != "" {
+						<button type="button" wire:click={ w.Remove } class="pk-link pk-link--red">Entfernen</button>
+					}
+				</div>
+			default:
+				if w.Lines {
+					<div wire:ignore wire:key={ "secret-" + w.ID }>
+						<textarea rows="3" autocomplete="off" class="pk-input pk-mono" { input... }></textarea>
+					</div>
+				} else {
+					<div wire:ignore wire:key={ "secret-" + w.ID } class="pk-inputwrap">
+						<input type="password" autocomplete="new-password" class="pk-input" { input... }/>
+						@eye()
+					</div>
+				}
+				if w.State == SecretOpen {
+					<button type="button" wire:click={ w.Restore } class="pk-link mt-1" wire:key="keep">Gespeicherten Wert behalten</button>
+				}
+		}
+	</div>
+}
+
+// Switch turns something in a list on or off; its action comes with the attributes.
+templ Switch(on bool, label, class string, attrs A) {
+	<button type="button" role="switch" data-pk-remote aria-checked={ when(on, "true", "false") } aria-label={ label } wire:loading.attr="disabled" class={ cls("pk-switch", class) } { attrs... }></button>
+}
+
+// Search is the search field of a list; Esc empties it. While it loads a spinner stands there.
+templ Search(model, placeholder, class string) {
+	<label class={ "pk-search", when(class == "", "w-full sm:w-72", class) } data-search>
+		<span class="pk-sr">{ placeholder }</span>
+		<span wire:loading.remove.delay.short wire:target={ model }>
+			@Icon(I{Name: "search"})
+		</span>
+		<span wire:loading.delay.short wire:target={ model } class="loading-spinner pointer-events-none absolute left-2.5 top-[calc(50%-0.5rem)] h-4 w-4 text-blue" aria-hidden="true" data-search-spinner></span>
+		<input type="search" autocomplete="off" spellcheck="false" x-on:keydown.escape.prevent="if ($el.value !== '') { $el.value = ''; $el.dispatchEvent(new Event('input', { bubbles: true })) } else { $el.blur() }" wire:model.live.debounce.300ms={ model } placeholder={ placeholder } class="pk-input"/>
+	</label>
+}
+
+// Tag is a short word: with a tone (green, blue, yellow, red, gray) the badge of a state, without one the quiet
+// label of a property like kind or group.
+templ Tag(text, tone string, attrs A) {
+	<span class={ toneClass(tone) } { attrs... }>{ text }</span>
+}
+
+// Clock is a clock that goes on in the browser, without asking again.
+templ Clock(now time.Time, class string) {
+	<time class={ cls(class, "tabular-nums") } data-ad-clock x-data={ ticking(now) } x-text="t">{ format.Clock(now) }</time>
+}
+
+// Tile is a figure that leads to its page; the label wraps, it is never cut off.
+templ Tile(href, icon, value, label, tone string) {
+	<a href={ templ.URL(href) } class="pk-tile">
+		<span class={ cls("pk-tile__icon", when(tone == "", "", "pk-tile__icon--"+tone)) }>
+			@Icon(I{Name: icon})
+		</span>
+		<span class="min-w-0"><b>{ value }</b><small class="hyphens-auto">{ label }</small></span>
+	</a>
+}

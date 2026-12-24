@@ -12,32 +12,32 @@ templ updatesView(p *updates) {
 			wire:poll.3s
 		}
 	>
-		@ui.Header(ui.H{Title: "Updates", Actions: updateActions(p)})
-		<div class="grid grid-cols-1 gap-3 p-3 xl:grid-cols-[1fr_22rem]">
+		@ui.Header(p.Env, ui.H{Title: "Updates", Logo: App, Actions: updateActions(p)})
+		<div class="grid grid-cols-1 gap-3 p-3 2xl:grid-cols-[1fr_22rem]">
 			<div class="min-w-0">
 				if len(p.list.Deployments) == 0 {
 					<div class="-m-3">
 						@ui.Empty("Noch keine verwalteten Container. Rolle zuerst eine App aus.") {
-							@ui.LinkButton("/apps", ui.B{Label: "Zum App-Katalog"})
+							@ui.LinkButton(p.Link("apps"), ui.B{Label: "Zum App-Katalog"})
 						}
 					</div>
 				} else {
-					<div class={ tableBox }>
-						<table class={ table }>
-							<thead class={ tableHead }>
+					<div class="pk-panel pk-panel--flush">
+						<table class="pk-table pk-table--stack">
+							<thead>
 								<tr>
 									@columns("Container", "App-Version", "Debian", "Letztes Update", "Geprüft")
-									<th scope="col" class={ cell }><span class="sr-only">Aktionen</span></th>
+									<th scope="col"><span class="sr-only">Aktionen</span></th>
 								</tr>
 							</thead>
 							<tbody>
 								for _, d := range p.list.Deployments {
-									@managedRow(&d)
+									@managedRow(p, &d)
 								}
 							</tbody>
 						</table>
 					</div>
-					<p class="mt-2 px-1 text-xs text-gray-500 dark:text-gray-400">PK95 ProxApps prüft alle 6 Stunden automatisch auf neue Versionen. Details und Protokoll jedes Updates stehen beim jeweiligen Deployment.</p>
+					<p class="mt-2 px-1 text-xs text-muted">PK95 ProxApps prüft alle 6 Stunden automatisch auf neue Versionen. Details und Protokoll jedes Updates stehen beim jeweiligen Deployment.</p>
 				}
 			</div>
 			@automatic(p)
@@ -59,36 +59,34 @@ templ updateActions(p *updates) {
 	}
 }
 
-templ managedRow(d *managed) {
+templ managedRow(p *updates, d *managed) {
 	{{ busy := d.Last != nil && d.Last.Active }}
-	<tr wire:key={ fmt.Sprint("upd-", d.ID) } class={ "align-top", tableRow }>
-		<td class={ cell }>
-			<a href={ templ.URL(deploymentURL(d.ID)) } class="font-medium text-cerulean-500 hover:text-cerulean-600">{ d.Hostname }</a>
-			<div class="text-xs text-gray-500 dark:text-gray-400">{ d.AppName } · CT <span class="font-mono">{ fmt.Sprint(d.VMID) }</span> · <span class="font-mono">{ d.IP }</span></div>
+	<tr wire:key={ fmt.Sprint("upd-", d.ID) }>
+		<td>
+			<a href={ templ.URL(p.to("deployment", "id", d.ID)) } class="font-medium text-blue-text hover:text-blue-text">{ d.Hostname }</a>
+			<div class="text-xs text-muted">{ d.AppName } · CT <span class="font-mono">{ fmt.Sprint(d.VMID) }</span> · <span class="font-mono">{ d.IP }</span></div>
 		</td>
-		<td class={ cell }>
-			<span class="font-mono text-gray-900 dark:text-gray-100">{ cmp.Or(d.Version, "—") }</span>
+		<td data-label="App-Version">
+			<span class="font-mono text-ink">{ cmp.Or(d.Version, "—") }</span>
 			if d.AppUpdate {
-				<div class="mt-1 inline-flex items-center gap-1 rounded bg-cerulean-100 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-cerulean-800 dark:bg-cerulean-900 dark:text-cerulean-200">
-					Neu <span class="font-mono font-normal normal-case tracking-normal">{ d.Latest }</span>
-				</div>
+				<div class="mt-1"><span class="pk-tag">Neu { d.Latest }</span></div>
 			} else if d.Latest != "" && d.Version != "" {
-				<div class="mt-1 text-xs text-green-700 dark:text-green-400">aktuell</div>
+				<div class="mt-1 text-xs text-muted">aktuell</div>
 			}
 		</td>
-		<td class={ cell }>
+		<td data-label="Debian">
 			if d.OSUpdates == nil {
 				@ui.Dash()
 			} else if *d.OSUpdates > 0 {
-				<span class="inline-flex items-center gap-1 rounded bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900 dark:bg-amber-900 dark:text-amber-100">{ fmt.Sprint(*d.OSUpdates) } Paket(e)</span>
+				<span class="pk-tag">{ fmt.Sprint(*d.OSUpdates) } Paket(e)</span>
 			} else {
-				<span class="text-xs text-green-700 dark:text-green-400">aktuell</span>
+				<span class="text-xs text-muted">aktuell</span>
 			}
 		</td>
-		<td class={ cell }>
+		<td data-label="Letztes Update">
 			if r := d.Last; r != nil {
 				@runPill(r)
-				<div class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+				<div class="mt-0.5 text-xs text-muted">
 					if busy {
 						{ r.StepLabel }
 					} else {
@@ -102,13 +100,13 @@ templ managedRow(d *managed) {
 				@ui.Dash()
 			}
 		</td>
-		<td class={ cell, "text-xs" }>
-			<span class="font-mono text-gray-900 dark:text-gray-100">{ ui.When(d.Checked == 0, "nie", when(d.Checked)) }</span>
+		<td data-label="Geprüft" class="text-xs">
+			<span class="font-mono text-ink">{ ui.When(d.Checked == 0, "nie", when(d.Checked)) }</span>
 			if d.CheckError != "" {
-				<div class="mt-0.5 max-w-xs text-red-600 wrap-anywhere dark:text-red-400" data-tip={ d.CheckError }><span aria-hidden="true">{ shorten(d.CheckError, 90, "...") }</span><span class="sr-only">{ d.CheckError }</span></div>
+				<div class="mt-0.5 max-w-xs text-red-text wrap-anywhere" data-pk-tip={ d.CheckError }><span aria-hidden="true">{ shorten(d.CheckError, 90, "...") }</span><span class="sr-only">{ d.CheckError }</span></div>
 			}
 		</td>
-		<td class={ cell }>
+		<td class="pk-table__act">
 			<div class="flex items-center justify-end gap-2">
 				@ui.IconButton(ui.IB{Title: "Jetzt prüfen", Icon: "refresh", Big: true, Attrs: ui.A{"wire:click": fmt.Sprintf("checkOne(%d)", d.ID)}})
 				if !busy {
@@ -132,7 +130,7 @@ templ automatic(p *updates) {
 	<form wire:submit="saveSettings">
 		@ui.Panel(ui.P{}) {
 			<div class={ titleClass }>Automatische Updates</div>
-			<p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Im Update-Fenster prüft PK95 ProxApps alle Container und aktualisiert die mit ausstehenden Updates.</p>
+			<p class="mt-1 text-sm text-muted">Im Update-Fenster prüft PK95 ProxApps alle Container und aktualisiert die mit ausstehenden Updates.</p>
 			<div class="mt-4 flex flex-col gap-3">
 				@ui.Checkbox("Update-Fenster aktiv", "", ui.A{"wire:model": "form.auto_update_enabled"})
 				@ui.TextField(ui.T{Model: "form.auto_update_time", ID: "u-time", Label: "Uhrzeit (" + p.list.Timezone + ")", Type: "time", Mono: true})
@@ -141,7 +139,7 @@ templ automatic(p *updates) {
 				@ui.Checkbox("Bei Fehlschlag automatisch zurückrollen", "Schlägt ein Schritt oder die Funktionsprüfung fehl, wird der Snapshot wiederhergestellt.", ui.A{"wire:model": "form.auto_rollback"})
 				@ui.TextField(ui.T{Model: "form.keep_snapshots", ID: "u-keep", Label: "Snapshots behalten (pro Container)", Type: "number", Mono: true, Help: "Ältere Snapshots von PK95 ProxApps werden nach erfolgreichen Updates gelöscht.", Attrs: ui.A{"min": "1", "max": "20"}})
 			</div>
-			<div class="mt-5 flex justify-end">
+			<div class="pk-actions pk-actions--end mt-5">
 				@ui.Button(ui.B{Label: "Speichern", Attrs: ui.A{"wire:loading.attr": "disabled", "wire:target": "saveSettings"}})
 			</div>
 		}

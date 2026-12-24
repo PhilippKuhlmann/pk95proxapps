@@ -89,7 +89,7 @@ func (s *Server) Handler() http.Handler {
 	}
 
 	files := http.FileServerFS(s.public)
-	for _, dir := range []string{"/build/", "/fonts/", "/img/", "/ui/", "/favicon.ico", "/robots.txt"} {
+	for _, dir := range []string{"/build/", "/pk95/", "/favicon.ico", "/robots.txt"} {
 		mux.Handle("GET "+dir, static(files))
 	}
 	mux.HandleFunc("GET "+s.live.Prefix+"/livewire.min.js", live.ServeScript)

@@ -1,29 +1,36 @@
-import { initThemeToggle, registerPk95 } from '../ui-kit/pk95.js';
 import { registerPasskeys } from './passkeys';
+import { connectDesign, registerParts } from './parts';
 
 /*
- * ProxApps UI behaviour. Alpine comes with the standard Livewire bundle, so everything
- * here is registered on 'alpine:init' (this module runs before Livewire starts Alpine).
- * Theme toggle, tooltips, confirm dialog, form dialogs, toasts and combobox come from the
- * PK95 UI kit: resources/ui-kit/pk95.js is a copy of ui-kit/src/pk95.js of PK95 Core v1.42.1.
+ * PK95 ProxApps UI behaviour. The look and most of the behaviour come from PK95 Design (public/pk95), the parts
+ * that tie it to Livewire from parts.js. Alpine comes with the standard Livewire bundle, so everything here is
+ * registered on 'alpine:init' (this module runs before Livewire starts Alpine).
  */
 
-// wire:navigate copies the <html> attributes of the new page, which drops "dark": apply the
-// theme again right when the page is swapped (no light flash), and wire up the new toggle.
-document.addEventListener('livewire:navigating', (e) => {
-    e.detail?.onSwap?.(() => window.pk95ApplyTheme?.());
-});
-document.addEventListener('livewire:navigated', () => {
-    window.pk95ApplyTheme?.();
-    initThemeToggle();
+connectDesign();
+
+// ---- loading skeletons (internal/ui/skeleton.templ) -----------------------------
+// When a deferred page or tile replaces its skeleton, the real content fades in briefly
+// (150 ms) instead of switching hard. Not with reduced motion.
+document.addEventListener('livewire:init', () => {
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+    window.Livewire.hook('morph', ({ el, toEl }) => {
+        if (el.hasAttribute('data-skeleton') && !toEl.hasAttribute('data-skeleton')) el.__fromSkeleton = true;
+    });
+    window.Livewire.hook('morphed', ({ el }) => {
+        if (!el.__fromSkeleton) return;
+        delete el.__fromSkeleton;
+        if (!calm.matches) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: 'ease-out' });
+    });
 });
 
 document.addEventListener('alpine:init', () => {
     const Alpine = window.Alpine;
-    registerPk95(Alpine);
+    registerParts(Alpine);
     registerPasskeys(Alpine);
 
     // ---- live deployment log console --------------------------------------------------------
+    // New lines follow only while the view is at the end: whoever scrolled up to read stays where they are.
     Alpine.data('deploymentLog', (initial) => ({
         lines: initial || [],
         autoscroll: true,
@@ -47,12 +54,12 @@ document.addEventListener('alpine:init', () => {
         },
         lineClass(l) {
             return {
-                step: 'text-cerulean-300 font-semibold pt-2',
-                error: 'text-red-400 font-semibold',
-                success: 'text-emerald-400 font-semibold',
-                task: 'text-gray-400',
-                out: 'text-gray-200',
-            }[l.level] || 'text-gray-300';
+                step: 'text-blue-text font-semibold pt-2',
+                error: 'text-red-text font-semibold',
+                success: 'text-green-text font-semibold',
+                task: 'text-faint',
+                out: 'text-console-ink',
+            }[l.level] || 'text-faint';
         },
     }));
 });

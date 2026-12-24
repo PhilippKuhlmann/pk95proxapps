@@ -11,9 +11,9 @@ import (
 
 templ deployView(c *live.Ctx, p *deploy) {
 	<div>
-		@ui.Header(ui.H{Title: p.product.Name + " ausrollen", Back: "/apps", BackLabel: "App-Katalog", Badge: category(p.product.Category), Sub: p.origin()})
+		@ui.Header(p.Env, ui.H{Title: p.product.Name + " ausrollen", Logo: App, Back: p.Link("apps"), BackLabel: "App-Katalog", Badge: category(p.product.Category), Sub: p.origin()})
 		if len(p.lists.Connections) == 0 {
-			@ui.Callout(ui.Note{Title: "Noch keine Proxmox-Verbindung", Class: "m-3", Actions: plusLink("/connections/new", "Verbindung anlegen")}) {
+			@ui.Callout(ui.Note{Title: "Noch keine Proxmox-Verbindung", Class: "m-3", Actions: plusLink(p.Link("connection-form"), "Verbindung anlegen")}) {
 				Bevor du { p.product.Name } ausrollen kannst, lege eine Verbindung zu deinem Proxmox-Server an.
 			}
 		}
@@ -37,9 +37,9 @@ templ deployView(c *live.Ctx, p *deploy) {
 					</div>
 				}
 				@advanced(p)
-				<div class="mt-6 flex flex-row flex-wrap items-center justify-end gap-3 border-t border-gray-100 pt-5 dark:border-gray-700">
-					<span wire:loading wire:target="submit" class="text-xs text-cerulean-600 dark:text-cerulean-400">Prüfe Eingaben bei Proxmox …</span>
-					@ui.LinkButton("/apps", ui.B{Color: "gray", Label: "Abbrechen"})
+				<div class="mt-6 flex flex-row flex-wrap items-center justify-end gap-3 border-t border-line-soft pt-5">
+					<span wire:loading wire:target="submit" class="text-xs text-blue-text">Prüfe Eingaben bei Proxmox …</span>
+					@ui.LinkButton(p.Link("apps"), ui.B{Color: "gray", Label: "Abbrechen"})
 					@ui.Button(ui.B{Attrs: ui.A{"wire:loading.attr": "disabled", "wire:target": "submit", "disabled": len(p.lists.Connections) == 0}}) {
 						@ui.Icon(ui.I{Name: "rocket", Class: "h-4 w-4", Stroke: "2"})
 						Jetzt ausrollen
@@ -59,20 +59,20 @@ templ category(name string) {
 }
 
 templ clonedFrom(p *deploy) {
-	Werte übernommen aus <a href={ templ.URL(deploymentURL(p.Cloned)) } class="text-cerulean-600 hover:underline">Deployment #{ fmt.Sprint(p.Cloned) }</a>
+	Werte übernommen aus <a href={ templ.URL(p.to("deployment", "id", p.Cloned)) } class="text-blue-text hover:underline">Deployment #{ fmt.Sprint(p.Cloned) }</a>
 }
 
 templ loads(target string) {
-	<span wire:loading wire:target={ target } class="text-xs text-cerulean-600 dark:text-cerulean-400">lädt …</span>
+	<span wire:loading wire:target={ target } class="text-xs text-blue-text">lädt …</span>
 }
 
 // checked is the live result for VMID and address: green when free, else the reason; a pulse while checking.
 templ checked(r *check, target string) {
-	<span wire:loading.flex wire:target={ target } class="hidden items-center gap-1 text-xs text-cerulean-600 dark:text-cerulean-400">
-		<span class="h-1.5 w-1.5 rounded-full bg-cerulean-500 animate-pulse"></span>prüfe …
+	<span wire:loading.flex wire:target={ target } class="hidden items-center gap-1 text-xs text-blue-text">
+		<span class="h-1.5 w-1.5 rounded-full bg-blue animate-pulse"></span>prüfe …
 	</span>
 	if r != nil {
-		<span wire:loading.remove wire:target={ target } class={ "inline-flex max-w-[16rem] items-center gap-1 truncate rounded px-1.5 py-0.5 text-[11px] font-semibold", ui.When(r.OK, "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100", "bg-rose-100 text-rose-800 dark:bg-rose-900 dark:text-rose-100") } data-tip={ r.Msg }>
+		<span wire:loading.remove wire:target={ target } class={ "pk-badge max-w-[16rem] truncate", ui.When(r.OK, "pk-badge--green", "pk-badge--red") } data-pk-tip={ r.Msg }>
 			@ui.Icon(ui.I{Name: ui.When(r.OK, "check", "warn"), Class: "h-3 w-3 shrink-0", Stroke: "2.4"})
 			{ r.Msg }
 		</span>
@@ -88,10 +88,10 @@ templ target(p *deploy) {
 	@ui.Section("Ziel", true)
 	<div wire:key="problem">
 		if p.Problem != "" {
-			<div class="mt-3 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700/60 dark:bg-amber-900/20 dark:text-amber-200" role="alert">
+			<div class="pk-note pk-note--yellow mt-3" role="alert">
 				@ui.Icon(ui.I{Name: "warn", Class: "mt-0.5 h-4 w-4 shrink-0"})
 				<span class="min-w-0 flex-1 wrap-anywhere">Proxmox-Abfrage fehlgeschlagen: { p.Problem }</span>
-				<button type="button" wire:click="loadNodes" class="shrink-0 text-sm font-medium text-amber-900 underline dark:text-amber-200">Erneut versuchen</button>
+				<button type="button" wire:click="loadNodes" class="shrink-0 text-sm font-medium text-yellow-text underline">Erneut versuchen</button>
 			</div>
 		}
 	</div>
@@ -172,12 +172,12 @@ templ identity(p *deploy) {
 
 templ fromAddress(pattern string) {
 	if pattern != "" {
-		<span class="mt-1 block text-xs text-gray-500 dark:text-gray-400">Abgeleitet aus der IP (<span class="font-mono">{ pattern }</span>)</span>
+		<span class="mt-1 block text-xs text-muted">Abgeleitet aus der IP (<span class="font-mono">{ pattern }</span>)</span>
 	}
 }
 
 templ suggestion(action, label, tip string, off bool) {
-	@ui.Button(ui.B{Type: "button", Color: "gray", Size: "feld", Attrs: ui.A{"wire:click": action, "wire:loading.attr": "disabled", "wire:target": action, "disabled": off, "data-tip": tip}}) {
+	@ui.Button(ui.B{Type: "button", Color: "gray", Size: "feld", Attrs: ui.A{"wire:click": action, "wire:loading.attr": "disabled", "wire:target": action, "disabled": off, "data-pk-tip": tip}}) {
 		@ui.Icon(ui.I{Name: "sparkles", Class: "h-4 w-4"})
 		{ label }
 	}
@@ -186,7 +186,7 @@ templ suggestion(action, label, tip string, off bool) {
 templ sizes(c *live.Ctx, p *deploy) {
 	@ui.Section("Ressourcen", false) {
 		if p.adapted() {
-			<button type="button" wire:click="resetResources" class="inline-flex items-center gap-1 text-sm normal-case text-cerulean-600 hover:text-cerulean-700 dark:text-cerulean-400">
+			<button type="button" wire:click="resetResources" class="inline-flex items-center gap-1 text-sm normal-case text-blue-text hover:text-blue-text">
 				@ui.Icon(ui.I{Name: "refresh", Class: "h-4 w-4"})
 				Auf Empfehlung zurücksetzen
 			</button>
@@ -200,14 +200,14 @@ templ sizes(c *live.Ctx, p *deploy) {
 					class += " pr-11"
 				}
 				if p.changed(r) && !c.Errors.Has(name) {
-					class += " border-amber-400! bg-amber-50! dark:border-amber-600! dark:bg-amber-900/20!"
+					class += " border-yellow! bg-yellow-soft!"
 				}
 			}}
 			@ui.Field(ui.F{Label: r.label, For: "f-" + r.key, Field: name, Required: true, Below: recommended(p, r)}) {
 				<div class="relative mt-1">
 					@ui.Input(ui.In{Field: name, Class: class, Attrs: ui.A{"id": "f-" + r.key, "type": "number", "min": r.min, "wire:model.live.debounce.300ms": name}})
 					if r.unit != "" {
-						<span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-gray-500 dark:text-gray-400">{ r.unit }</span>
+						<span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted">{ r.unit }</span>
 					}
 				</div>
 			}
@@ -216,7 +216,7 @@ templ sizes(c *live.Ctx, p *deploy) {
 }
 
 templ recommended(p *deploy, r resource) {
-	<span class={ "mt-1 text-xs", ui.When(p.changed(r), "text-amber-700 dark:text-amber-400", "text-gray-500 dark:text-gray-400") }>
+	<span class={ "mt-1 text-xs", ui.When(p.changed(r), "text-yellow-text", "text-muted") }>
 		Empfohlen: { string(cmp.Or(r.want(&p.product.Resources), "?")) } { r.unit }
 	</span>
 }
@@ -246,7 +246,7 @@ templ network(p *deploy) {
 			}
 			@ui.Field(ui.F{Key: "prefix", Label: "Präfix", For: "f-prefix", Field: "v.prefix", Required: true}) {
 				<div class="relative mt-1">
-					<span class="pointer-events-none absolute inset-y-0 left-3 flex items-center font-mono text-gray-500 dark:text-gray-400">/</span>
+					<span class="pointer-events-none absolute inset-y-0 left-3 flex items-center font-mono text-muted">/</span>
 					@ui.Input(ui.In{Field: "v.prefix", Class: "w-full pl-6 font-mono", Attrs: ui.A{"id": "f-prefix", "type": "number", "min": "1", "max": "32", "wire:model": "v.prefix"}})
 				</div>
 			}
@@ -288,7 +288,7 @@ func (p *deploy) hasBridge() bool {
 
 templ aboutProfile(p *deploy, n *profile) {
 	if n != nil {
-		<span class="mt-1 block text-xs text-gray-500 dark:text-gray-400">
+		<span class="mt-1 block text-xs text-muted">
 			Bridge { n.Bridge }
 			if n.PoolStart != "" && n.PoolEnd != "" {
 				· IP-Pool { n.PoolStart } – { n.PoolEnd }
@@ -298,7 +298,7 @@ templ aboutProfile(p *deploy, n *profile) {
 			}
 		</span>
 	} else if len(p.lists.Profiles) == 0 {
-		<span class="mt-1 block text-xs text-gray-500 dark:text-gray-400">Noch kein Profil – <a href={ templ.URL("/settings/profiles/new") } class="text-cerulean-600 hover:underline">jetzt anlegen</a>, dann werden IPs und VMIDs vorgeschlagen.</span>
+		<span class="mt-1 block text-xs text-muted">Noch kein Profil – <a href={ templ.URL(p.Link("profile-form")) } class="text-blue-text hover:underline">jetzt anlegen</a>, dann werden IPs und VMIDs vorgeschlagen.</span>
 	}
 }
 
@@ -325,7 +325,7 @@ templ setting(q *parameter) {
 				case "password":
 					<div class="relative mt-1" x-data="{ show: false }">
 						@ui.Input(ui.In{Field: name, Class: "w-full pr-10 font-mono", Attrs: ui.A{"id": id, "type": "password", "x-bind:type": "show ? 'text' : 'password'", "data-secret": "params." + q.Key, "autocomplete": "new-password", "placeholder": ui.When(q.Generate, "leer = generieren", "")}})
-						<button type="button" x-on:click="show = !show" tabindex="-1" x-bind:aria-label="show ? 'Passwort verbergen' : 'Passwort anzeigen'" class="absolute inset-y-0 right-0 flex items-center px-3 text-gray-400 hover:text-cerulean-600 dark:text-gray-500 dark:hover:text-gray-300">
+						<button type="button" x-on:click="show = !show" tabindex="-1" x-bind:aria-label="show ? 'Passwort verbergen' : 'Passwort anzeigen'" class="absolute inset-y-0 right-0 flex items-center px-3 text-faint hover:text-blue-text">
 							@ui.Icon(ui.I{Name: "eye", Class: "h-5 w-5", Attrs: ui.A{"x-show": "!show"}})
 							@ui.Icon(ui.I{Name: "eye-off", Class: "h-5 w-5", Attrs: ui.A{"x-show": "show", "x-cloak": true}})
 						</button>
@@ -348,8 +348,8 @@ func limits(q *parameter, attrs ui.A) ui.A {
 }
 
 templ advanced(p *deploy) {
-	<div x-data="{ open: $wire.entangle('showAdvanced') }" class="mt-6 border-t border-gray-100 pt-4 dark:border-gray-700">
-		<button type="button" x-on:click="open = ! open" :aria-expanded="open.toString()" class="group flex w-full items-center justify-between text-xs font-semibold uppercase tracking-wide text-gray-500 hover:text-cerulean-600 dark:text-gray-400">
+	<div x-data="{ open: $wire.entangle('showAdvanced') }" class="mt-6 border-t border-line-soft pt-4">
+		<button type="button" x-on:click="open = ! open" :aria-expanded="open.toString()" class="group flex w-full items-center justify-between text-xs font-semibold uppercase tracking-wide text-muted hover:text-blue-text">
 			<span>Erweitert</span>
 			@ui.Icon(ui.I{Name: "chevron-down", Class: "h-4 w-4 transition-transform", Attrs: ui.A{":class": "open && 'rotate-180'"}})
 		</button>
@@ -368,7 +368,7 @@ templ advanced(p *deploy) {
 			@ui.TextArea(ui.T{Model: "v.ssh_keys", ID: "f-keys", Label: "Zusätzliche SSH-Schlüssel", Class: "sm:col-span-2", Help: "Ein öffentlicher Schlüssel pro Zeile (für root).", Attrs: ui.A{"placeholder": "ssh-ed25519 AAAA… user@host"}}, 3)
 			if key := p.lists.PublicKey; key != "" {
 				<div class={ "sm:col-span-2", keyBox }>
-					<div class="mb-1 flex items-center justify-between gap-2 text-xs text-gray-500 dark:text-gray-400">
+					<div class="mb-1 flex items-center justify-between gap-2 text-xs text-muted">
 						<span>Deployer-Schlüssel (wird immer hinterlegt, damit PK95 ProxApps einrichten kann)</span>
 						@ui.CopyOnly(key)
 					</div>
@@ -386,18 +386,18 @@ templ about(p *deploy) {
 		<div class="flex items-start gap-3">
 			@appIcon(a.ID, a.HasIcon, "h-12 w-12 p-1.5")
 			<div class="min-w-0">
-				<div class="text-lg font-CoconPro text-gray-900 dark:text-gray-100">{ a.Name }</div>
-				<div class="text-xs text-gray-500 dark:text-gray-400">Version { a.Version } · { a.Template }</div>
+				<div class="text-lg font-semibold text-ink">{ a.Name }</div>
+				<div class="text-xs text-muted">Version { a.Version } · { a.Template }</div>
 			</div>
 		</div>
-		<p class="mt-3 whitespace-pre-line text-sm leading-relaxed text-gray-600 dark:text-gray-300">{ strings.TrimSpace(cmp.Or(a.Description, a.Summary)) }</p>
+		<p class="mt-3 whitespace-pre-line text-sm leading-relaxed text-ink-2">{ strings.TrimSpace(cmp.Or(a.Description, a.Summary)) }</p>
 		if ports := p.ports(); len(ports) > 0 {
 			<div class={ "mt-4 mb-1.5", heading }>Ports</div>
-			<table class="w-full text-sm">
+			<table class="pk-table">
 				for _, o := range ports {
-					<tr class="border-b border-gray-100 last:border-0 dark:border-gray-700/50">
-						<td class="py-1 pr-4 font-mono text-gray-900 dark:text-gray-100">{ string(o.Port) }<span class={ softText }>/{ o.Proto }</span></td>
-						<td class={ "py-1", softText }>{ o.Label }</td>
+					<tr>
+						<td class="pk-mono">{ string(o.Port) }<span class={ softText }>/{ o.Proto }</span></td>
+						<td>{ o.Label }</td>
 					</tr>
 				}
 			</table>
@@ -416,7 +416,7 @@ templ about(p *deploy) {
 }
 
 templ outside(href, icon, label string) {
-	<a href={ templ.URL(href) } target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-cerulean-600 hover:text-cerulean-700 hover:underline dark:text-cerulean-400">
+	<a href={ templ.URL(href) } target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-blue-text hover:text-blue-text hover:underline">
 		@ui.Icon(ui.I{Name: icon, Class: "h-4 w-4"})
 		{ label }
 	</a>
@@ -434,7 +434,7 @@ templ summary(p *deploy) {
 	}}
 	@ui.Panel(ui.P{}) {
 		<div class={ "mb-1.5", heading }>Zusammenfassung</div>
-		<table class="w-full text-sm">
+		<dl class="pk-kv">
 			@ui.KV("Ziel", to, false) {
 				@ui.Dash()
 			}
@@ -451,20 +451,20 @@ templ summary(p *deploy) {
 				} else {
 					DHCP
 				}
-				<span class="block text-xs text-gray-500 dark:text-gray-400">{ v.Bridge }{ ui.When(v.VLAN != "", " · VLAN "+string(v.VLAN), "") }{ ui.When(v.static() && v.Gateway != "", " · GW "+v.Gateway, "") }</span>
+				<span class="block text-xs text-muted">{ v.Bridge }{ ui.When(v.VLAN != "", " · VLAN "+string(v.VLAN), "") }{ ui.When(v.static() && v.Gateway != "", " · GW "+v.Gateway, "") }</span>
 			}
 			@ui.KV("Ressourcen", "", false) {
 				{ string(v.Cores) } { ui.When(v.Cores == "1", "Kern", "Kerne") } · { string(v.Memory) } MB · { string(v.Disk) } GB
 				if p.adapted() {
-					<span class="ml-1 inline-flex items-center rounded bg-amber-100 px-1.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-amber-900 dark:bg-amber-900 dark:text-amber-100">angepasst</span>
+					<span class="pk-tag ml-1">angepasst</span>
 				}
 			}
 			@ui.KV("Speicher", v.RootFS, true) {
 				@ui.Dash()
 			}
 			@ui.KV("Vorlage", p.templateLabel(), false)
-		</table>
-		<p class="mt-3 text-xs text-gray-500 dark:text-gray-400">
+		</dl>
+		<p class="mt-3 text-xs text-muted">
 			PK95 ProxApps legt einen neuen Container mit dem Tag <span class="font-mono">pk95proxapps</span> an und verändert keine bestehenden Gäste.
 		</p>
 	}

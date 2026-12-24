@@ -103,7 +103,7 @@ func start(t *testing.T, env map[string]string) *browser {
 		return proxmox.Certificate{URL: address, Fingerprint: pvetest.Fingerprint, Pin: "sha256//" + base64.StdEncoding.EncodeToString(make([]byte, 32))}, err
 	}
 	public := fstest.MapFS{"build/manifest.json": {Data: []byte(`{"resources/css/app.css":{"file":"assets/a.css"},"resources/js/app.js":{"file":"assets/a.js"}}`)},
-		"build/assets/a.css": {Data: []byte("a{}")}, "img/logo.svg": {Data: []byte(`<svg viewBox="0 0 1 1"/>`)}, "index.php": {Data: []byte("<?php")}}
+		"build/assets/a.css": {Data: []byte("a{}")}, "pk95/logos/proxapps.svg": {Data: []byte(`<svg viewBox="0 0 1 1"/>`)}, "index.php": {Data: []byte("<?php")}}
 	if cfg.Demo {
 		if err := demo.Install(t.Context(), e); err != nil {
 			t.Fatal(err)
