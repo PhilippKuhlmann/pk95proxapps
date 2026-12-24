@@ -68,7 +68,7 @@ func page(id int64) string { return fmt.Sprint("/deployments/", id) }
 func TestStart(t *testing.T) {
 	b := member(t)
 	_, body := b.get("/")
-	for _, want := range []string{"· PK95 ProxApps</title>", "PK95 ProxApps " + b.server.cfg.Version, `<script type="module"`} {
+	for _, want := range []string{"<title>PK95 ProxApps - ", "PK95 ProxApps " + b.server.cfg.Version, `<script type="module"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("es fehlt %s", want)
 		}
@@ -554,7 +554,7 @@ func TestEveryPageIsComplete(t *testing.T) {
 		"/updates": "Updates", "/connections": "Proxmox-Verbindungen", "/connections/new": "Neue Verbindung", "/connections/1/edit": "Verbindung bearbeiten", "/settings": "Einstellungen",
 		"/settings/profiles/new": "Neues Netzwerkprofil", "/settings/profiles/1/edit": "Netzwerkprofil bearbeiten", "/profile": "Passwort und Passkeys"} {
 		res, body := b.get(path)
-		if res.StatusCode != 200 || !strings.Contains(body, "<title>"+title) || !strings.Contains(body, "· PK95 ProxApps</title>") || !strings.Contains(body, `lang="de"`) {
+		if res.StatusCode != 200 || !strings.Contains(body, "<title>PK95 ProxApps - "+title) || !strings.Contains(body, `lang="de"`) {
 			got, _, _ := strings.Cut(body[strings.Index(body, "<title>")+7:], "<")
 			t.Errorf("%s: %d, Titel %q", path, res.StatusCode, got)
 		}
