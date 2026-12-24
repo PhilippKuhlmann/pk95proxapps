@@ -300,7 +300,8 @@ button.pk-stat:not(:disabled) { cursor: pointer; }
   .pk-table--stack tr:has(> .pk-table__act > .pk-iconbtn:nth-of-type(3)) > td:first-child { padding-right: 120px; }
   .pk-table--stack td.pk-table__switch { position: absolute; top: 10px; left: 16px; width: auto; padding: 0; }
   .pk-table--stack .pk-table__switch + td { min-height: 24px; padding-right: 88px; padding-left: 58px; }
-  .pk-table--stack tr:has(> .pk-table__act > .pk-iconbtn:nth-of-type(3)) > .pk-table__switch + td { padding-right: 120px; }
+  /* Ab drei Knöpfen steht der Name in der ganzen Tabelle unter Schalter und Knöpfen, sonst bricht er um */
+  .pk-table--stack:has(.pk-table__act .pk-iconbtn ~ .pk-iconbtn ~ .pk-iconbtn) tr:not(:has(> .pk-table__act .pk-btn)) > .pk-table__switch + td { padding: 38px 0 2px; }
   /* buttons with words need a line of their own below the values */
   .pk-table--stack td.pk-table__act:has(.pk-btn) { position: static; margin-top: 8px; text-align: left; }
   .pk-table--stack td.pk-table__act:has(.pk-btn) > div { justify-content: flex-start; }
