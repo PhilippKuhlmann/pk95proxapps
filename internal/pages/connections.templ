@@ -39,7 +39,7 @@ templ connectionsView(p *connections) {
 
 templ connectionRow(p *connections, s *connection) {
 	<tr wire:key={ fmt.Sprint("conn-", s.ID) }>
-		<td><a href={ templ.URL(p.to("connection-form", "id", s.ID)) } class="hover:text-blue-text">{ s.Name }</a></td>
+		<td><a href={ templ.URL(p.to("connection-form", "id", s.ID)) } class="pk-break--any hover:text-blue-text">{ s.Name }</a></td>
 		<td data-label="Adresse">
 			<a href={ templ.URL(s.URL) } target="_blank" rel="noopener noreferrer" class="pk-break--any font-mono text-blue-text hover:text-blue-text">{ s.URL }</a>
 			// below 1280 px token and TLS stand here

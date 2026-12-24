@@ -64,9 +64,9 @@ templ singleView(c *live.Ctx, p *single) {
 templ singleFacts(d *details) {
 	{ d.AppName } · <span class="font-mono">CT { fmt.Sprint(d.VMID) }</span> auf { d.Node }
 	if d.Connection != nil {
-		· { d.Connection.Name }
+		· <span class="pk-break--any">{ d.Connection.Name }</span>
 	}
-	· gestartet { when(d.Created) }
+	· gestartet <span class="pk-nowrap">{ when(d.Created) }</span>
 	if d.Finished != 0 {
 		· beendet { when(d.Finished) }
 	}

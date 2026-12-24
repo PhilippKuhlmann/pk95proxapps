@@ -210,7 +210,7 @@ templ Header(env *Env, h H) {
 				if h.Logo != "" {
 					@AppLogo(env, h.Logo, 28, "")
 				}
-				{ h.Title }
+				<span class="min-w-0 pk-break--any">{ h.Title }</span>
 				if h.Badge != nil {
 					@h.Badge
 				}

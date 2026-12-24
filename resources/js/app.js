@@ -12,14 +12,16 @@ connectDesign();
 // ---- never lose typed input --------------------------------------------------------------
 // A form of the page notes when something was typed into it (pk95-ui.js reports its own fields with dispatchEvent,
 // so isTrusted is not asked). A page swapped by wire:navigate starts clean.
+// It is kept here, not on the form: Livewire's update would take an attribute away again.
+let typed = false;
 document.addEventListener('input', markDirty, true);
 document.addEventListener('change', markDirty, true);
 function markDirty(e) {
-    const form = e.target.closest?.('main form');
-    if (form && !e.target.closest('[data-pk-search], [data-search]')) form.dataset.dirty = '1';
+    if (e.target.closest?.('main form') && !e.target.closest('[data-pk-search], [data-search]')) typed = true;
 }
-document.addEventListener('submit', (e) => { delete e.target.dataset?.dirty; }, true);
-const unsaved = () => !!document.querySelector('main form[data-dirty], dialog[open][data-dirty]');
+document.addEventListener('submit', () => { typed = false; }, true);
+document.addEventListener('livewire:navigated', () => { typed = false; });
+const unsaved = () => typed || !!document.querySelector('dialog[open][data-dirty]');
 
 // The sign-in is gone (a restart, signed out in another tab, the page open too long): Livewire answers 419. Signed in
 // again in another tab, the page takes the new token and stays. With unsaved input the page stays and says so, the
@@ -51,6 +53,7 @@ function loggedOut() {
     document.querySelector('main')?.prepend(note);
 }
 let checking = false;
+let renewed = 0; // when the page last took a new token: one message for several requests
 document.addEventListener('livewire:init', () => {
     window.Livewire.interceptRequest(({ onError, onSuccess }) => {
         onSuccess(() => document.querySelector('[data-logged-out]')?.remove());
@@ -63,7 +66,8 @@ document.addEventListener('livewire:init', () => {
                 checking = false;
                 if (fresh) {
                     document.querySelector('[data-logged-out]')?.remove();
-                    window.pk95ui.toast('success', 'Wieder angemeldet. Bitte noch einmal ausführen.');
+                    if (Date.now() - renewed > 5000) window.pk95ui.toast('success', 'Wieder angemeldet. Bitte noch einmal ausführen.');
+                    renewed = Date.now();
                 } else if (unsaved()) {
                     loggedOut();
                 } else {
