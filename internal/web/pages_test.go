@@ -73,7 +73,8 @@ func TestStart(t *testing.T) {
 			t.Errorf("es fehlt %s", want)
 		}
 	}
-	b.open("/", "dashboard").shows("Apps im Katalog", "Noch keine Proxmox-Verbindung", "Noch nichts ausgerollt.", "AdGuard Home")
+	// what needs doing stands above the figures
+	b.open("/", "dashboard").shows("Noch keine Proxmox-Verbindung", "Apps im Katalog", "Noch nichts ausgerollt.", "AdGuard Home").hides("fehlgeschlagen")
 
 	conn := b.connection()
 	b.finished(conn.ID, 2053, store.Fields{"hostname": "adguard-01"})
@@ -85,6 +86,9 @@ func TestStart(t *testing.T) {
 
 	pvetest.Profile(t, b.store, nil)
 	b.open("/", "dashboard").hides("Tipp: Netzwerkprofil anlegen")
+
+	b.deployment(conn.ID, 2054, store.Fields{"status": store.Failed, "error": "kaputt"})
+	b.open("/", "dashboard").shows("1 Deployment ist fehlgeschlagen", "Ansehen", "Verbindungen").has(`href="/deployments?status=failed"`)
 }
 
 func TestCatalog(t *testing.T) {
