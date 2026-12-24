@@ -40,6 +40,38 @@ document.addEventListener('livewire:init', () => {
     });
 });
 
+// ---- a failed save leaves the form usable ---------------------------------------------------
+// wire:submit locks the submit button and makes the fields read-only; wire:loading.attr="disabled" on the same button
+// then notes "disabled" as its state from before. When the request fails, Livewire unlocks the form and the loading
+// state puts "disabled" back: the button stays locked for good (on success the new HTML replaces it). So the state
+// of every field is noted before Livewire locks it, and given back once a request without success has finished.
+let locked = null; // { form, fields: [[element, disabled, readonly]] }
+let resend = null; // the form to send once more after signing in again
+document.addEventListener('submit', (e) => {
+    const form = e.target;
+    if (!form.closest?.('main')) return;
+    locked = { form, fields: [...form.querySelectorAll('button, input, select, textarea, fieldset')].map((el) => [el, el.getAttribute('disabled'), el.getAttribute('readonly')]) };
+}, true);
+function unlock(state) {
+    for (const [el, disabled, readonly] of state.fields) {
+        if (!el.isConnected) continue;
+        if (disabled === null) el.removeAttribute('disabled'); else el.setAttribute('disabled', disabled);
+        if (readonly === null) el.removeAttribute('readonly'); else el.setAttribute('readonly', readonly);
+    }
+}
+document.addEventListener('livewire:init', () => {
+    window.Livewire.interceptMessage(({ message, onError, onFailure, onSuccess, onFinish }) => {
+        const state = locked && message.component?.el?.contains(locked.form) ? locked : null;
+        if (!state) return;
+        locked = null;
+        let failed = false;
+        onError(() => { failed = true; resend = state.form; });
+        onFailure(() => { failed = true; });
+        onSuccess(() => { resend = null; });
+        onFinish(() => { if (failed) setTimeout(() => unlock(state), 0); }); // after Livewire's own undoing
+    });
+});
+
 // Leaving a page with unsaved input asks first: through a link of the page, the menu or by closing the tab.
 const askLeave = () => window.pk95ui.confirm({ title: 'Änderungen verwerfen?', text: 'Was du hier eingegeben hast, ist noch nicht gespeichert.', button: 'Verwerfen' });
 document.addEventListener('click', (e) => {
@@ -105,7 +137,13 @@ document.addEventListener('livewire:init', () => {
                 checking = false;
                 if (fresh) {
                     document.querySelector('[data-logged-out]')?.remove();
-                    if (Date.now() - renewed > 5000) window.pk95ui.toast('success', 'Wieder angemeldet. Bitte noch einmal ausführen.');
+                    const form = resend;
+                    resend = null;
+                    if (form?.isConnected) {
+                        setTimeout(() => form.requestSubmit(), 50); // the save that failed, now with the new token
+                    } else if (Date.now() - renewed > 5000) {
+                        window.pk95ui.toast('success', 'Wieder angemeldet. Bitte noch einmal ausführen.');
+                    }
                     renewed = Date.now();
                 } else if (unsaved()) {
                     loggedOut();
