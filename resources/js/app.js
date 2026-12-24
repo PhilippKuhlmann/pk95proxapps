@@ -19,9 +19,48 @@ document.addEventListener('change', markDirty, true);
 function markDirty(e) {
     if (e.target.closest?.('main form') && !e.target.closest('[data-pk-search], [data-search]')) typed = true;
 }
-document.addEventListener('submit', () => { typed = false; }, true);
-document.addEventListener('livewire:navigated', () => { typed = false; });
+// A save only counts when it went through: the answer came and the form shows no error. A refused save, an expired
+// sign-in or a lost connection keep the input marked.
+let saving = null;
+document.addEventListener('submit', (e) => { if (e.target.closest?.('main')) saving = e.target; }, true);
+document.addEventListener('livewire:navigated', () => { typed = false; saving = null; });
 const unsaved = () => typed || !!document.querySelector('dialog[open][data-dirty]');
+const refused = (form) => !form.isConnected ? false : !!form.querySelector('[aria-invalid="true"], [role="alert"]');
+document.addEventListener('livewire:init', () => {
+    window.Livewire.interceptRequest(({ onSuccess, onError, onFailure }) => {
+        const form = saving;
+        if (!form) return;
+        saving = null;
+        onSuccess(() => {
+            typed = false; // so that a redirect after the save does not ask
+            setTimeout(() => { if (refused(form)) typed = true; }, 50);
+        });
+        onError(() => { saving = null; });
+        onFailure(() => { saving = null; });
+    });
+});
+
+// Leaving a page with unsaved input asks first: through a link of the page, the menu or by closing the tab.
+const askLeave = () => window.pk95ui.confirm({ title: 'Änderungen verwerfen?', text: 'Was du hier eingegeben hast, ist noch nicht gespeichert.', button: 'Verwerfen' });
+document.addEventListener('click', (e) => {
+    const a = e.target.closest?.('a[href]');
+    if (!a || !unsaved() || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const href = a.getAttribute('href');
+    if (a.target === '_blank' || href.startsWith('#') || a.hasAttribute('download') || new URL(a.href, location.href).origin !== location.origin) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    askLeave().then((yes) => {
+        if (!yes) return;
+        typed = false;
+        if (a.hasAttribute('wire:navigate') && window.Livewire?.navigate) window.Livewire.navigate(a.href);
+        else location.href = a.href;
+    });
+}, true);
+window.addEventListener('beforeunload', (e) => {
+    if (!unsaved()) return;
+    e.preventDefault();
+    e.returnValue = '';
+});
 
 // The sign-in is gone (a restart, signed out in another tab, the page open too long): Livewire answers 419. Signed in
 // again in another tab, the page takes the new token and stays. With unsaved input the page stays and says so, the

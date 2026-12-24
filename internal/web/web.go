@@ -119,7 +119,7 @@ func (s *Server) Handler() http.Handler {
 	member("POST /user/passkeys", s.confirmed(s.limited(s.addPasskey)))
 	member("DELETE /user/passkeys/{id}", s.confirmed(s.removePasskey))
 
-	member("GET /{$}", s.component("dashboard", "dashboard", titled("Dashboard")))
+	member("GET /{$}", s.component("dashboard", "dashboard", titled("Start")))
 	member("GET /apps", s.component("apps", "apps", titled("App-Katalog")))
 	member("GET /apps/{id}", s.component("deploy", "apps", s.deployPage))
 	member("GET /apps/{id}/icon", s.api.Icon)

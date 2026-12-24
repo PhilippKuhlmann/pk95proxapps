@@ -138,7 +138,7 @@ templ deploymentTable(p *deployments) {
 				<thead>
 					<tr>
 						@columns("Hostname", "Status")
-						<th scope="col" class="text-right">VMID</th>
+						<th scope="col" class="pk-table__num">VMID</th>
 						<th scope="col">IP</th>
 						<th scope="col" class="pk-col-1280">Node</th>
 						<th scope="col" class="pk-col-1280">Verbindung</th>
@@ -163,7 +163,7 @@ templ deploymentTable(p *deployments) {
 							<td data-label="Status">
 								@ui.Pill(jobState(d.Status), "")
 							</td>
-							<td data-label="VMID" class="pk-mono text-right">{ fmt.Sprint(d.VMID) }</td>
+							<td data-label="VMID" class="pk-mono pk-table__num">{ fmt.Sprint(d.VMID) }</td>
 							<td data-label="IP" class="pk-mono pk-nowrap">
 								if d.IP != "" {
 									{ d.IP }

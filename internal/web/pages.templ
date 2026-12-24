@@ -21,7 +21,7 @@ templ loginPage(p ui.Page, f loginForm) {
 				<input type="hidden" name="_token" value={ p.CSRF }/>
 				<div class="pk-field">
 					@ui.Label("Benutzername", "username", false)
-					@ui.Input(ui.In{Field: "username", Attrs: ui.A{"id": "username", "name": "username", "type": "text", "value": ui.When(f.Demo && f.Username == "", demo.User, f.Username), "autocomplete": "username", "required": true, "autofocus": true}})
+					@ui.Input(ui.In{Field: "username", Attrs: ui.A{"id": "username", "name": "username", "type": "text", "value": ui.When(f.Demo && f.Username == "", demo.User, f.Username), "autocomplete": "username", "required": true, "autofocus": !f.Demo}})
 				</div>
 				<div class="pk-field">
 					@ui.Label("Passwort", "password", false)
@@ -32,7 +32,7 @@ templ loginPage(p ui.Page, f loginForm) {
 					}
 				</div>
 				<label class="pk-check"><input id="remember_me" type="checkbox" name="remember"/><span>Angemeldet bleiben</span></label>
-				@ui.Button(ui.B{Size: "blatt", Label: "Anmelden"})
+				@ui.Button(ui.B{Size: "blatt", Label: "Anmelden", Attrs: ui.A{"autofocus": f.Demo}})
 			</form>
 			if f.Passkeys != "" {
 				@passkeyButton(f.Passkeys)

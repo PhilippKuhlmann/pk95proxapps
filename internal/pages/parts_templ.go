@@ -901,7 +901,7 @@ func formPage(submit, back, title string, foot templ.Component) templ.Component 
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "\" x-on:keydown.meta.enter.prevent=\"$el.requestSubmit()\" x-on:keydown.ctrl.enter.prevent=\"$el.requestSubmit()\" class=\"pk-panel w-full my-3\"><div class=\"flex flex-col text-blue-text w-full\"><a href=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "\" x-on:keydown.meta.enter.prevent=\"$el.requestSubmit()\" x-on:keydown.ctrl.enter.prevent=\"$el.requestSubmit()\" class=\"pk-panel w-full my-3\"><div class=\"flex flex-col w-full\"><a href=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

@@ -71,7 +71,7 @@ func connectionsView(p *connections) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<th scope=\"col\" class=\"pk-col-1280\">Token</th><th scope=\"col\" class=\"pk-col-1280\">TLS</th><th scope=\"col\" class=\"text-right\">Deployments</th><th scope=\"col\"><span class=\"sr-only\">Aktionen</span></th></tr></thead> <tbody>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<th scope=\"col\" class=\"pk-col-1280\">Token</th><th scope=\"col\" class=\"pk-col-1280\">TLS</th><th scope=\"col\" class=\"pk-table__num\">Deployments</th><th scope=\"col\"><span class=\"sr-only\">Aktionen</span></th></tr></thead> <tbody>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -309,7 +309,7 @@ func connectionRow(p *connections, s *connection) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "</td><td data-label=\"Deployments\" class=\"text-right tabular-nums\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "</td><td data-label=\"Deployments\" class=\"pk-table__num\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

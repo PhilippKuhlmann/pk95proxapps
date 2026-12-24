@@ -171,7 +171,7 @@ templ mode(label, help, call string, chosen bool) {
 templ formPage(submit, back, title string, foot templ.Component) {
 	<div class="md:flex xs:flex-col mx-auto px-3 max-w-3xl">
 		<form x-data="secretFields" wire:submit={ submit } x-on:keydown.meta.enter.prevent="$el.requestSubmit()" x-on:keydown.ctrl.enter.prevent="$el.requestSubmit()" class="pk-panel w-full my-3">
-			<div class="flex flex-col text-blue-text w-full">
+			<div class="flex flex-col w-full">
 				<a href={ templ.URL(back) } class="mb-2 inline-flex w-fit items-center gap-1 text-sm text-muted hover:text-blue-text">
 					@ui.Icon(ui.I{Name: "back", Class: "h-4 w-4", Stroke: "2"})
 					Zurück

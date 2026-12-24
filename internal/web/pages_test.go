@@ -554,7 +554,7 @@ func TestEveryPageIsComplete(t *testing.T) {
 	conn := b.connection()
 	pvetest.Profile(t, b.store, nil)
 	b.finished(conn.ID, 2053, nil)
-	for path, title := range map[string]string{"/": "Dashboard", "/apps": "App-Katalog", "/apps/adguard-home": "AdGuard Home ausrollen", "/deployments": "Deployments", page(1): "adguard · Deployment #1",
+	for path, title := range map[string]string{"/": "Start", "/apps": "App-Katalog", "/apps/adguard-home": "AdGuard Home ausrollen", "/deployments": "Deployments", page(1): "adguard · Deployment #1",
 		"/updates": "Updates", "/connections": "Proxmox-Verbindungen", "/connections/new": "Neue Verbindung", "/connections/1/edit": "Verbindung bearbeiten", "/settings": "Einstellungen",
 		"/settings/profiles/new": "Neues Netzwerkprofil", "/settings/profiles/1/edit": "Netzwerkprofil bearbeiten", "/profile": "Passwort und Passkeys"} {
 		res, body := b.get(path)

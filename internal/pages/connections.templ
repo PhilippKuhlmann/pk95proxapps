@@ -21,7 +21,7 @@ templ connectionsView(p *connections) {
 								@columns("Name", "Adresse")
 								<th scope="col" class="pk-col-1280">Token</th>
 								<th scope="col" class="pk-col-1280">TLS</th>
-								<th scope="col" class="text-right">Deployments</th>
+								<th scope="col" class="pk-table__num">Deployments</th>
 								<th scope="col"><span class="sr-only">Aktionen</span></th>
 							</tr>
 						</thead>
@@ -58,7 +58,7 @@ templ connectionRow(p *connections, s *connection) {
 				</span>
 			}
 		</td>
-		<td data-label="Deployments" class="text-right tabular-nums">
+		<td data-label="Deployments" class="pk-table__num">
 			{ fmt.Sprint(s.Deployments) }
 			if s.Active > 0 {
 				<span class="ml-1 text-xs text-blue-text">{ fmt.Sprint(s.Active) } laufend</span>
