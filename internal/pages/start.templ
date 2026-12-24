@@ -14,18 +14,32 @@ templ startView(c *live.Ctx, p *start) {
 			<div class="text-3xl font-semibold text-ink">PK95 ProxApps</div>
 			@rollOut(p.Link("apps"), "App ausrollen")
 		</div>
-		<div class="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
-			@ui.Tile(p.Link("connections"), "server", strconv.Itoa(len(p.connections)), "Verbindungen", "")
-			@ui.Tile(p.Link("apps"), "apps", strconv.Itoa(len(p.apps)), "Apps im Katalog", "")
-			@ui.Tile(p.Link("deployments"), "check", strconv.Itoa(p.counts["success"]), "Erfolgreich ausgerollt", "green")
-			@ui.Tile(p.Link("deployments"), "clock", strconv.Itoa(p.counts["queued"]+p.counts["running"]), "Laufend", "")
-			@ui.Tile(p.Link("deployments"), "warn", strconv.Itoa(p.counts["failed"]), "Fehlgeschlagen", "red")
-		</div>
+		// what needs doing stands first, then the figures
 		if len(p.connections) == 0 {
 			@ui.Callout(ui.Note{Title: "Noch keine Proxmox-Verbindung", Class: "mb-5", Actions: plusLink(p.Link("connection-form"), "Verbindung anlegen"), Attrs: ui.A{"wire:key": "no-connection"}}) {
 				Verbinde zuerst deinen Proxmox-Server oder -Cluster über ein API-Token. Danach kannst du Apps mit wenigen Klicks ausrollen.
 			}
-		} else {
+		}
+		if n := p.counts["failed"]; n > 0 {
+			@ui.Callout(ui.Note{Title: ui.When(n == 1, "1 Deployment ist fehlgeschlagen", strconv.Itoa(n)+" Deployments sind fehlgeschlagen"), Bad: true, Class: "mb-5",
+				Actions: ui.LinkButton(p.Link("deployments")+"?status=failed", ui.B{Color: "gray", Label: "Ansehen"}), Attrs: ui.A{"wire:key": "failed"}}) {
+				Im Protokoll jedes Deployments steht, woran es gescheitert ist. Von dort rollst du es erneut aus oder entfernst den Container.
+			}
+		}
+		if len(p.shelfErrors) > 0 {
+			@ui.Callout(ui.Note{Title: ui.When(len(p.shelfErrors) == 1, "Eine App im Katalog ist fehlerhaft", strconv.Itoa(len(p.shelfErrors))+" Apps im Katalog sind fehlerhaft"), Warn: true, Class: "mb-5",
+				Actions: ui.LinkButton(p.Link("apps"), ui.B{Color: "gray", Label: "Zum Katalog"}), Attrs: ui.A{"wire:key": "catalog-errors"}}) {
+				Sie fehlen im Katalog, bis ihre app.yaml korrigiert ist.
+			}
+		}
+		<div class="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
+			@ui.Tile(p.Link("connections"), "server", strconv.Itoa(len(p.connections)), "Verbindungen", "")
+			@ui.Tile(p.Link("apps"), "apps", strconv.Itoa(len(p.apps)), "Apps im Katalog", "")
+			@ui.Tile(p.Link("deployments")+"?status=success", "check", strconv.Itoa(p.counts["success"]), "Erfolgreich ausgerollt", "green")
+			@ui.Tile(p.Link("deployments")+"?status=active", "clock", strconv.Itoa(p.counts["queued"]+p.counts["running"]), "Laufend", "")
+			@ui.Tile(p.Link("deployments")+"?status=failed", "warn", strconv.Itoa(p.counts["failed"]), "Fehlgeschlagen", ui.When(p.counts["failed"] > 0, "red", ""))
+		</div>
+		if len(p.connections) > 0 {
 			if p.profiles == 0 {
 				@ui.Callout(ui.Note{Title: "Tipp: Netzwerkprofil anlegen", Class: "mb-5", Actions: ui.LinkButton(p.Link("profile-form"), ui.B{Color: "gray", Label: "Profil anlegen"}), Attrs: ui.A{"wire:key": "no-profile"}}) {
 					Mit einem Netzwerkprofil (Bridge, VLAN, Netz, Gateway, IP-Pool, VMID-Muster) schlägt PK95 ProxApps freie IPs und passende VMIDs automatisch vor.

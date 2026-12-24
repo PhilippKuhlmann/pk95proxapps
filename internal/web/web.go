@@ -324,6 +324,15 @@ var errorTitles = map[int]string{
 	http.StatusTooManyRequests: "Zu viele Anfragen", http.StatusInternalServerError: "Interner Fehler",
 }
 
+// errorTexts say what to do when the page has nothing more exact.
+var errorTexts = map[int]string{
+	http.StatusForbidden:           "Für diese Seite fehlt dir die Berechtigung.",
+	http.StatusNotFound:            "Diese Seite gibt es nicht. Vielleicht ist der Link veraltet.",
+	419:                            "Die Seite war zu lange offen. Bitte lade sie neu und versuche es noch einmal.",
+	http.StatusTooManyRequests:     "Bitte warte einen Moment und versuche es dann noch einmal.",
+	http.StatusInternalServerError: "Etwas ist schiefgegangen. Bitte lade die Seite neu. Hilft das nicht, steht der Grund im Log des Containers.",
+}
+
 // fail answers with an error page, or JSON for scripts. Server errors name no details.
 func (s *Server) fail(w http.ResponseWriter, r *http.Request, code int, text string) {
 	if s.env == nil || wantsJSON(r) {
@@ -333,6 +342,9 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, code int, text str
 	title, ok := errorTitles[code]
 	if !ok {
 		title = http.StatusText(code)
+	}
+	if text == "" {
+		text = errorTexts[code]
 	}
 	s.render(w, r, code, ui.ErrorPage(ui.Page{Env: s.env}, strconv.Itoa(code), title, text))
 }

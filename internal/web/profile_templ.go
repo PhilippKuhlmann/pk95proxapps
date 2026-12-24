@@ -487,7 +487,7 @@ func passkeyDates(p passkeys.Passkey) string {
 }
 
 func removeQuestion(p passkeys.Passkey) ui.A {
-	a := ui.Ask(ui.Q{Title: "Passkey entfernen?", Button: "Entfernen", OK: "entfernen(" + ui.JS("/user/passkeys/"+id(p.ID)) + ")",
+	a := ui.Ask(ui.Q{Title: "Passkey „" + p.Name + "“ entfernen?", Button: "Entfernen", OK: "entfernen(" + ui.JS("/user/passkeys/"+id(p.ID)) + ")",
 		Text: "Mit „" + p.Name + "“ kannst du dich danach nicht mehr anmelden. Den Eintrag auf deinem Gerät löschst du dort selbst."})
 	a["x-bind:disabled"] = "busy"
 	return a

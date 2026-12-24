@@ -9,6 +9,71 @@ import { connectDesign, registerParts } from './parts';
 
 connectDesign();
 
+// ---- never lose typed input --------------------------------------------------------------
+// A form of the page notes when something was typed into it (pk95-ui.js reports its own fields with dispatchEvent,
+// so isTrusted is not asked). A page swapped by wire:navigate starts clean.
+document.addEventListener('input', markDirty, true);
+document.addEventListener('change', markDirty, true);
+function markDirty(e) {
+    const form = e.target.closest?.('main form');
+    if (form && !e.target.closest('[data-pk-search], [data-search]')) form.dataset.dirty = '1';
+}
+document.addEventListener('submit', (e) => { delete e.target.dataset?.dirty; }, true);
+const unsaved = () => !!document.querySelector('main form[data-dirty], dialog[open][data-dirty]');
+
+// The sign-in is gone (a restart, signed out in another tab, the page open too long): Livewire answers 419. Signed in
+// again in another tab, the page takes the new token and stays. With unsaved input the page stays and says so, the
+// sign-in opens beside it; otherwise it reloads, and the server leads to the sign-in.
+async function freshToken() {
+    try {
+        const res = await fetch(location.pathname + location.search, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
+        if (!res.ok || res.redirected) return false;
+        const page = new DOMParser().parseFromString(await res.text(), 'text/html');
+        const token = page.querySelector('meta[name="csrf-token"]')?.content;
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        if (!token || !meta || token === meta.content) return false;
+        meta.content = token;
+        document.querySelectorAll('[data-csrf]').forEach((el) => el.setAttribute('data-csrf', token));
+        document.querySelectorAll('input[name="_token"]').forEach((el) => { el.value = token; });
+        return true;
+    } catch {
+        return false;
+    }
+}
+function loggedOut() {
+    if (document.querySelector('[data-logged-out]')) return;
+    const note = document.createElement('div');
+    note.className = 'pk-note pk-note--red m-3';
+    note.setAttribute('role', 'alert');
+    note.dataset.loggedOut = '';
+    note.innerHTML = '<div><b>Du bist abgemeldet.</b> Deine Eingaben stehen noch hier. Melde dich in einem neuen Tab an und speichere dann noch einmal.</div>' +
+        '<a class="pk-btn pk-btn--plain pk-btn--small" href="/login" target="_blank" rel="noopener">Neu anmelden</a>';
+    document.querySelector('main')?.prepend(note);
+}
+let checking = false;
+document.addEventListener('livewire:init', () => {
+    window.Livewire.interceptRequest(({ onError, onSuccess }) => {
+        onSuccess(() => document.querySelector('[data-logged-out]')?.remove());
+        onError(({ response, preventDefault }) => {
+            if (response?.status !== 419) return;
+            preventDefault(); // instead of Livewire's own question, in English
+            if (checking) return;
+            checking = true;
+            freshToken().then((fresh) => {
+                checking = false;
+                if (fresh) {
+                    document.querySelector('[data-logged-out]')?.remove();
+                    window.pk95ui.toast('success', 'Wieder angemeldet. Bitte noch einmal ausführen.');
+                } else if (unsaved()) {
+                    loggedOut();
+                } else {
+                    location.reload();
+                }
+            });
+        });
+    });
+});
+
 // ---- loading skeletons (internal/ui/skeleton.templ) -----------------------------
 // When a deferred page or tile replaces its skeleton, the real content fades in briefly
 // (150 ms) instead of switching hard. Not with reduced motion.

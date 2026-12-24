@@ -92,7 +92,7 @@ templ singleActions(p *single) {
 		if d.CancelRequested {
 			<span class="text-sm text-yellow-text">Abbruch angefordert …</span>
 		} else if d.Status != "removing" {
-			@ui.Button(ui.B{Type: "button", Color: "gray", Attrs: ui.Ask(ui.Q{Title: "Ausrollen abbrechen?", Text: "Der laufende Schritt wird beendet. Ein bereits angelegter Container bleibt bestehen, außer „bei Fehlschlag entfernen“ ist aktiv.", Button: "Abbrechen", OK: "$wire.cancel()"})}) {
+			@ui.Button(ui.B{Type: "button", Color: "gray", Attrs: ui.Ask(ui.Q{Title: "Ausrollen von " + d.Hostname + " abbrechen?", Text: "Der laufende Schritt wird beendet. Ein bereits angelegter Container bleibt bestehen, außer „bei Fehlschlag entfernen“ ist aktiv.", Button: "Ausrollen abbrechen", OK: "$wire.cancel()"})}) {
 				@ui.Icon(ui.I{Name: "x", Class: "h-4 w-4", Stroke: "2"})
 				Abbrechen
 			}
@@ -105,8 +105,8 @@ templ singleActions(p *single) {
 				@ui.IconButton(press("Starten", "play", "start"))
 				@ui.IconButton(press("Herunterfahren", "power", "shutdown"))
 				@ui.IconButton(press("Neustarten", "refresh", "reboot"))
-				@ui.IconButton(ui.IB{Title: "Stoppen (hart)", Icon: "stop", Tone: "red", Big: true, Attrs: ui.With(ui.A{"wire:loading.attr": "disabled", "wire:target": "action"},
-					ui.Ask(ui.Q{Title: "Container hart stoppen?", Text: "Entspricht dem Ziehen des Netzsteckers. Lieber „Herunterfahren“, wenn möglich.", Button: "Stoppen", OK: "$wire.action('stop')"}))})
+				@ui.IconButton(ui.IB{Title: "Stoppen (hart)", Icon: "stop", Big: true, Attrs: ui.With(ui.A{"wire:loading.attr": "disabled", "wire:target": "action"},
+					ui.Ask(ui.Q{Title: fmt.Sprintf("Container %d (%s) hart stoppen?", d.VMID, d.Hostname), Text: "Entspricht dem Ziehen des Netzsteckers. Lieber „Herunterfahren“, wenn möglich.", Button: "Stoppen", OK: "$wire.action('stop')"}))})
 			</div>
 			<span wire:loading wire:target="action,destroyContainer" class="text-xs text-blue-text">wird ausgeführt …</span>
 		}
@@ -123,7 +123,7 @@ templ singleActions(p *single) {
 				Container entfernen
 			}
 		}
-		@ui.IconButton(ui.IB{Title: "Eintrag löschen", Icon: "x", Tone: "red", Big: true, Attrs: ui.Ask(ui.Q{Title: "Eintrag löschen?", Text: "Nur der Eintrag und das Protokoll in PK95 ProxApps werden gelöscht – der Container selbst bleibt unberührt.",
+		@ui.IconButton(ui.IB{Title: "Eintrag löschen", Icon: "x", Tone: "red", Big: true, Attrs: ui.Ask(ui.Q{Title: "Eintrag von " + d.Hostname + " löschen?", Text: "Nur der Eintrag und das Protokoll in PK95 ProxApps werden gelöscht – der Container selbst bleibt unberührt.",
 			Button: "Eintrag löschen", OK: "$wire.deleteEntry()"})})
 	}
 }

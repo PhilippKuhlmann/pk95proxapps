@@ -470,7 +470,7 @@ func singleActions(p *single) templ.Component {
 					}
 					return nil
 				})
-				templ_7745c5c3_Err = ui.Button(ui.B{Type: "button", Color: "gray", Attrs: ui.Ask(ui.Q{Title: "Ausrollen abbrechen?", Text: "Der laufende Schritt wird beendet. Ein bereits angelegter Container bleibt bestehen, außer „bei Fehlschlag entfernen“ ist aktiv.", Button: "Abbrechen", OK: "$wire.cancel()"})}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var19), templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = ui.Button(ui.B{Type: "button", Color: "gray", Attrs: ui.Ask(ui.Q{Title: "Ausrollen von " + d.Hostname + " abbrechen?", Text: "Der laufende Schritt wird beendet. Ein bereits angelegter Container bleibt bestehen, außer „bei Fehlschlag entfernen“ ist aktiv.", Button: "Ausrollen abbrechen", OK: "$wire.cancel()"})}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var19), templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -511,8 +511,8 @@ func singleActions(p *single) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = ui.IconButton(ui.IB{Title: "Stoppen (hart)", Icon: "stop", Tone: "red", Big: true, Attrs: ui.With(ui.A{"wire:loading.attr": "disabled", "wire:target": "action"},
-					ui.Ask(ui.Q{Title: "Container hart stoppen?", Text: "Entspricht dem Ziehen des Netzsteckers. Lieber „Herunterfahren“, wenn möglich.", Button: "Stoppen", OK: "$wire.action('stop')"}))}).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = ui.IconButton(ui.IB{Title: "Stoppen (hart)", Icon: "stop", Big: true, Attrs: ui.With(ui.A{"wire:loading.attr": "disabled", "wire:target": "action"},
+					ui.Ask(ui.Q{Title: fmt.Sprintf("Container %d (%s) hart stoppen?", d.VMID, d.Hostname), Text: "Entspricht dem Ziehen des Netzsteckers. Lieber „Herunterfahren“, wenn möglich.", Button: "Stoppen", OK: "$wire.action('stop')"}))}).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -590,7 +590,7 @@ func singleActions(p *single) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = ui.IconButton(ui.IB{Title: "Eintrag löschen", Icon: "x", Tone: "red", Big: true, Attrs: ui.Ask(ui.Q{Title: "Eintrag löschen?", Text: "Nur der Eintrag und das Protokoll in PK95 ProxApps werden gelöscht – der Container selbst bleibt unberührt.",
+			templ_7745c5c3_Err = ui.IconButton(ui.IB{Title: "Eintrag löschen", Icon: "x", Tone: "red", Big: true, Attrs: ui.Ask(ui.Q{Title: "Eintrag von " + d.Hostname + " löschen?", Text: "Nur der Eintrag und das Protokoll in PK95 ProxApps werden gelöscht – der Container selbst bleibt unberührt.",
 				Button: "Eintrag löschen", OK: "$wire.deleteEntry()"})}).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
