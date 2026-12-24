@@ -7,24 +7,27 @@ import (
 
 templ connectionsView(p *connections) {
 	<div>
-		@ui.Header(ui.H{Title: "Proxmox-Verbindungen", Actions: plusLink("/connections/new", "Neu")})
+		@ui.Header(p.Env, ui.H{Title: "Proxmox-Verbindungen", Logo: App, Actions: plusLink(p.Link("connection-form"), "Neu")})
 		if len(p.list) == 0 {
 			@ui.Empty("Noch keine Verbindung angelegt.") {
-				@plusLink("/connections/new", "Verbindung anlegen")
+				@plusLink(p.Link("connection-form"), "Verbindung anlegen")
 			}
 		} else {
 			<div class="m-3">
-				<div class={ tableBox }>
-					<table class={ table }>
-						<thead class={ tableHead }>
+				<div class="pk-panel pk-panel--flush">
+					<table class="pk-table pk-table--stack">
+						<thead>
 							<tr>
-								@columns("Name", "Adresse", "Token", "TLS", "Deployments")
-								<th scope="col" class={ cell }><span class="sr-only">Aktionen</span></th>
+								@columns("Name", "Adresse")
+								<th scope="col" class="pk-col-1280">Token</th>
+								<th scope="col" class="pk-col-1280">TLS</th>
+								<th scope="col" class="pk-table__num">Deployments</th>
+								<th scope="col"><span class="sr-only">Aktionen</span></th>
 							</tr>
 						</thead>
 						<tbody>
 							for _, s := range p.list {
-								@connectionRow(&s)
+								@connectionRow(p, &s)
 							}
 						</tbody>
 					</table>
@@ -34,32 +37,38 @@ templ connectionsView(p *connections) {
 	</div>
 }
 
-templ connectionRow(s *connection) {
-	<tr wire:key={ fmt.Sprint("conn-", s.ID) } class={ tableRow, rowHover }>
-		<td class={ cell, dark }><a href={ templ.URL(connectionURL(s.ID)) } class="hover:text-cerulean-600">{ s.Name }</a></td>
-		<td class={ cell }><a href={ templ.URL(s.URL) } target="_blank" rel="noopener noreferrer" class="font-mono text-cerulean-500 hover:text-cerulean-600">{ s.URL }</a></td>
-		<td class={ monoCell }>{ s.TokenID }</td>
-		<td class={ cell }>
+templ connectionRow(p *connections, s *connection) {
+	<tr wire:key={ fmt.Sprint("conn-", s.ID) }>
+		<td><a href={ templ.URL(p.to("connection-form", "id", s.ID)) } class="pk-break--any hover:text-blue-text">{ s.Name }</a></td>
+		<td data-label="Adresse">
+			<a href={ templ.URL(s.URL) } target="_blank" rel="noopener noreferrer" class="pk-break--any font-mono text-blue-text hover:text-blue-text">{ s.URL }</a>
+			// below 1280 px token and TLS stand here
+			<div class="pk-alt-1280 pk-break--any mt-0.5 text-xs text-muted">
+				<span class="font-mono">{ s.TokenID }</span> · { ui.When(s.TLSMode == "verify", "CA-geprüft", "Fingerabdruck") }
+			</div>
+		</td>
+		<td data-label="Token" class="pk-col-1280 pk-mono pk-break--any">{ s.TokenID }</td>
+		<td data-label="TLS" class="pk-col-1280">
 			if s.TLSMode == "verify" {
-				<span class="inline-flex items-center gap-1 rounded bg-green-100 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-green-800 dark:bg-green-900 dark:text-green-100">CA-geprüft</span>
+				<span class="pk-tag pk-tag--green">CA-geprüft</span>
 			} else {
-				<span class="inline-flex items-center gap-1.5" data-tip={ s.Fingerprint }>
+				<span class="inline-flex items-center gap-1.5" data-pk-tip={ s.Fingerprint }>
 					<span class={ badge }>Fingerabdruck</span>
-					<span class="font-mono text-xs text-gray-600 dark:text-gray-300" aria-hidden="true">{ shorten(s.Fingerprint, 11, "…") }</span><span class="sr-only">{ s.Fingerprint }</span>
+					<span class="font-mono text-xs text-ink-2" aria-hidden="true">{ shorten(s.Fingerprint, 11, "…") }</span><span class="sr-only">{ s.Fingerprint }</span>
 				</span>
 			}
 		</td>
-		<td class={ cell }>
-			<span class="inline-flex h-[18px] min-w-[20px] items-center justify-center rounded bg-cerulean-100 px-1.5 font-mono text-[11px] font-semibold text-cerulean-800 dark:bg-cerulean-900 dark:text-cerulean-200">{ fmt.Sprint(s.Deployments) }</span>
+		<td data-label="Deployments" class="pk-table__num">
+			{ fmt.Sprint(s.Deployments) }
 			if s.Active > 0 {
-				<span class="ml-1 text-xs text-cerulean-600 dark:text-cerulean-400">{ fmt.Sprint(s.Active) } laufend</span>
+				<span class="ml-1 text-xs text-blue-text">{ fmt.Sprint(s.Active) } laufend</span>
 			}
 		</td>
-		<td class={ cell }>
-			<div class="flex items-center justify-end gap-2">
+		<td class="pk-table__act">
+			<div class="flex justify-end">
 				{{ test := fmt.Sprintf("test(%d)", s.ID) }}
 				@ui.IconButton(ui.IB{Title: "Verbindung testen", Icon: "signal", Tone: "gray", Big: true, Busy: test, Attrs: ui.A{"wire:click": test, "wire:loading.attr": "disabled", "wire:target": test}})
-				@ui.IconButton(ui.IB{Title: "Bearbeiten", Icon: "pencil", Big: true, Href: connectionURL(s.ID)})
+				@ui.IconButton(ui.IB{Title: "Bearbeiten", Icon: "pencil", Big: true, Href: p.to("connection-form", "id", s.ID)})
 				@ui.IconButton(ui.IB{Title: "Löschen", Icon: "trash", Tone: "red", Big: true, Attrs: ui.Ask(ui.Q{Title: "Verbindung „" + s.Name + "“ löschen?", Button: "Löschen", OK: fmt.Sprintf("$wire.delete(%d)", s.ID),
 					Text: "Die Container auf dem Proxmox-Server bleiben unberührt. Bestehende Deployments verlieren nur die Zuordnung."})})
 			</div>
@@ -69,8 +78,8 @@ templ connectionRow(s *connection) {
 
 // ---- form --------------------------------------------------------------------------------------
 templ connectionFormView(p *connectionPage) {
-	@formPage("save(secrets())", "/connections", ui.When(p.ID != 0, "Verbindung bearbeiten", "Neue Proxmox-Verbindung"), connectionFoot(p)) {
-		<p class="mt-1 text-sm text-gray-500 dark:text-gray-400">PK95 ProxApps spricht die Proxmox-API mit einem API-Token an. Ein einzelner Node oder ein Cluster-Mitglied genügt.</p>
+	@formPage("save(secrets())", p.Link("connections"), ui.When(p.ID != 0, "Verbindung bearbeiten", "Neue Proxmox-Verbindung"), connectionFoot(p)) {
+		<p class="mt-1 text-sm text-muted">PK95 ProxApps spricht die Proxmox-API mit einem API-Token an. Ein einzelner Node oder ein Cluster-Mitglied genügt.</p>
 		<div wire:key="errors">
 			@ui.FieldError("_form", "mt-4", true)
 		</div>
@@ -101,12 +110,12 @@ templ connectionFormView(p *connectionPage) {
 }
 
 templ poolHelp() {
-	<span class="mt-1 block text-xs text-gray-500 dark:text-gray-400">Neue Container landen in diesem Pool. Dann braucht der Token Schreibrechte nur auf <span class="font-mono">/pool/&lt;name&gt;</span> – bestehende Gäste bleiben unantastbar.</span>
+	<span class="mt-1 block text-xs text-muted">Neue Container landen in diesem Pool. Dann braucht der Token Schreibrechte nur auf <span class="font-mono">/pool/&lt;name&gt;</span> – bestehende Gäste bleiben unantastbar.</span>
 }
 
 templ connectionFoot(p *connectionPage) {
-	<span wire:loading wire:target="save" class="text-xs text-cerulean-600 dark:text-cerulean-400">Verbindung wird geprüft …</span>
-	@ui.LinkButton("/connections", ui.B{Color: "gray", Label: "Abbrechen"})
+	<span wire:loading wire:target="save" class="text-xs text-blue-text">Verbindung wird geprüft …</span>
+	@ui.LinkButton(p.Link("connections"), ui.B{Color: "gray", Label: "Abbrechen"})
 	@ui.Button(ui.B{Label: ui.When(p.ID != 0, "Prüfen & speichern", "Prüfen & anlegen"), Attrs: ui.A{"wire:loading.attr": "disabled", "wire:target": "save"}})
 }
 
@@ -115,12 +124,12 @@ templ fingerprint(p *connectionPage) {
 		@ui.Label("SHA-256-Fingerabdruck", "", true)
 		<div class="mt-1 flex flex-wrap items-center gap-2">
 			if p.Fingerprint != "" {
-				<span class="inline-flex items-center gap-1.5 rounded-lg border border-green-300 bg-green-50 px-3 py-2 font-mono text-xs text-green-900 wrap-anywhere dark:border-green-800 dark:bg-green-900/25 dark:text-green-200">
+				<span class="pk-note pk-note--green wrap-anywhere">
 					@ui.Icon(ui.I{Name: "shield", Class: "h-4 w-4 shrink-0"})
 					{ p.Fingerprint }
 				</span>
 			} else {
-				<span class="text-sm text-gray-500 dark:text-gray-400">Noch kein Fingerabdruck bestätigt.</span>
+				<span class="text-sm text-muted">Noch kein Fingerabdruck bestätigt.</span>
 			}
 			@ui.Button(ui.B{Type: "button", Color: "gray", Size: "sm", Attrs: ui.A{"wire:click": "fetchFingerprint", "wire:loading.attr": "disabled", "wire:target": "fetchFingerprint"}}) {
 				@ui.Icon(ui.I{Name: "refresh", Class: "h-4 w-4", Attrs: ui.A{"wire:loading.class": "animate-spin", "wire:target": "fetchFingerprint"}})
@@ -128,10 +137,10 @@ templ fingerprint(p *connectionPage) {
 			}
 		</div>
 		if p.FetchError != "" {
-			<p role="alert" class="mt-1.5 text-xs text-red-600 wrap-anywhere dark:text-red-400">{ p.FetchError }</p>
+			<p role="alert" class="mt-1.5 text-xs text-red-text wrap-anywhere">{ p.FetchError }</p>
 		}
 		if p.Fetched != "" {
-			<div class="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700/60 dark:bg-amber-900/20 dark:text-amber-200" wire:key="fetched">
+			<div class="pk-note pk-note--yellow mt-3" wire:key="fetched">
 				<div class="font-medium">Der Server zeigt dieses Zertifikat:</div>
 				<div class="mt-1 font-mono text-xs wrap-anywhere">{ p.Fetched }</div>
 				<div class="mt-2 text-xs">Vergleiche den Wert mit der Proxmox-Oberfläche (<span class="font-medium">Node → System → Zertifikate → pve-ssl.pem → Fingerabdruck</span>) und übernimm ihn nur, wenn er übereinstimmt.</div>
@@ -156,11 +165,11 @@ pveum acl modify / --roles PK95ProxApps --users pk95proxapps@pve
 pveum acl modify / --roles PK95ProxApps --tokens 'pk95proxapps@pve!deploy'`
 
 templ tokenHelp() {
-	<details class="mt-6 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm dark:border-gray-600 dark:bg-gray-900/40" wire:key="help" wire:ignore.self>
-		<summary class="cursor-pointer font-medium text-gray-700 dark:text-gray-200">Wie lege ich das API-Token an?</summary>
-		<div class="mt-3 space-y-2 text-gray-600 dark:text-gray-300">
+	<details class="mt-6 rounded-lg border border-line bg-panel-2 p-3 text-sm" wire:key="help" wire:ignore.self>
+		<summary class="cursor-pointer font-medium text-ink-2">Wie lege ich das API-Token an?</summary>
+		<div class="mt-3 space-y-2 text-ink-2">
 			<p>Auf einem Proxmox-Node als root ausführen. Das Secret wird nur einmal angezeigt.</p>
-			<pre class="overflow-x-auto rounded-lg bg-gray-950 p-3 font-mono text-xs leading-relaxed text-gray-200">{ tokenCommands }</pre>
+			<pre class="overflow-x-auto rounded-lg bg-console p-3 font-mono text-xs leading-relaxed text-console-ink">{ tokenCommands }</pre>
 			<p class="text-xs">
 				Enger geht es mit einzelnen Pfaden statt <span class="font-mono">/</span>: <span class="font-mono">/vms</span>, <span class="font-mono">/storage/&lt;speicher&gt;</span>, <span class="font-mono">/sdn/zones/localnetwork</span>, <span class="font-mono">/nodes</span>.
 				<span class="font-mono">Sys.Modify</span> wird bewusst nicht vergeben.

@@ -1,11 +1,11 @@
-// Package ui holds the parts all pages share. They are the Blade components of 1.x, one function
-// each, with the same markup and classes.
+// Package ui holds the parts all pages share, drawn with the blocks of PK95 Design (public/pk95).
 package ui
 
 import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -54,6 +54,9 @@ type Env struct {
 	LivePrefix string
 	Version    string
 	Demo       bool
+	Public     fs.FS // pk95/ is the design, with the logos of the apps
+
+	IconOf func(app string) string // icon of an app without a logo
 }
 
 // NewEnv finds the built files in Vite's manifest.
@@ -73,14 +76,40 @@ func NewEnv(public fs.FS) (*Env, error) {
 		return nil, fmt.Errorf("in build/manifest.json fehlen app.css oder app.js")
 	}
 	env.CSS, env.JS = "/build/"+env.CSS, "/build/"+env.JS
+	env.Public = public
 	return env, nil
+}
+
+var appID = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
+
+// logo returns the inline SVG of an app, "" when it has none. Small ones get thicker lines.
+func (e *Env) logo(id string, size int, class string) string {
+	if e == nil || e.Public == nil || !appID.MatchString(id) {
+		return ""
+	}
+	raw, err := fs.ReadFile(e.Public, "pk95/logos/"+id+".svg")
+	svg := strings.TrimSpace(string(raw))
+	if err != nil || !strings.HasPrefix(svg, "<svg") {
+		return ""
+	}
+	if size < 28 && id != "core" {
+		svg = strings.ReplaceAll(svg, `stroke-width="3"`, `stroke-width="3.6"`)
+	}
+	return fmt.Sprintf(`<svg class="%s" width="%d" height="%[2]d" aria-hidden="true" focusable="false" data-app-logo="%s"%s`,
+		templ.EscapeString(cls("shrink-0", class)), size, id, strings.TrimPrefix(svg, "<svg"))
+}
+
+func (e *Env) icon(id string) string {
+	if e == nil || e.IconOf == nil {
+		return "box"
+	}
+	return e.IconOf(id)
 }
 
 // Icon attributes.
 type I struct {
 	Name, Class string
-	Stroke      string // width of the lines, 1.5 without
-	Own         bool   // Class has the size
+	Stroke      string // width of the lines, that of the place it stands in without
 	Attrs       A
 }
 
@@ -99,36 +128,33 @@ type B struct {
 }
 
 var buttonSizes = map[string]string{
-	"":      "inline-flex px-4 py-2 text-sm",
-	"sm":    "inline-flex px-3 py-1.5 text-xs",
-	"feld":  "inline-flex shrink-0 whitespace-nowrap px-3 py-2 text-sm leading-6 border border-transparent", // as high as a field
-	"blatt": "flex w-full px-4 py-2.5",                                                                      // below the form of a guest page
+	"":      "",
+	"sm":    "pk-btn--small",
+	"feld":  "shrink-0 min-h-[42px]", // as high as a field
+	"blatt": "pk-btn--wide",          // below the form of a guest page
 }
 
-var buttonColors = map[string]string{
-	"":     "bg-cerulean-600 text-white hover:bg-cerulean-700 focus:ring-cerulean-500",
-	"tint": "border border-cerulean-300 bg-white text-cerulean-700 shadow-none hover:bg-cerulean-100 focus:ring-cerulean-500 dark:bg-transparent dark:border-cerulean-700 dark:text-cerulean-300 dark:hover:bg-cerulean-900/30",
-	"red":  "bg-red-600 text-white hover:bg-red-700 focus:ring-red-500",
-	"gray": "bg-white text-gray-700 border border-gray-300 hover:bg-gray-50 focus:ring-cerulean-500 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600 dark:hover:bg-gray-600",
-}
+// Blue is the main action of an area, "gray" every other one, "red" deletes for good.
+var buttonColors = map[string]string{"": "", "gray": "pk-btn--plain", "red": "pk-btn--red"}
 
 func (b B) class() string {
-	return cls("items-center justify-center gap-1.5 rounded-lg font-DINPro-bold shadow-xs transition-colors focus:outline-hidden focus:ring-2 focus:ring-offset-2 disabled:opacity-50 dark:focus:ring-offset-gray-800",
-		buttonSizes[b.Size], buttonColors[b.Color], b.Class)
+	return cls("pk-btn", buttonColors[b.Color], buttonSizes[b.Size], b.Class)
 }
 
-// In is an input, a select or a text area. With an error for Field it turns red.
+// In is an input or a select. With an error for Field it turns red.
 type In struct {
 	Field, Class string
 	Attrs        A
 }
 
-const (
-	inputOK     = "border-gray-300 dark:border-gray-700 focus:border-cerulean-500 focus:ring-cerulean-500"
-	inputWrong  = "border-red-500 dark:border-red-500 focus:border-red-500 focus:ring-red-500"
-	selectClass = "w-full rounded-lg border bg-white px-3 py-2 text-base shadow-xs dark:bg-gray-700 text-gray-900 dark:text-gray-100 disabled:opacity-60"
-	selectOK    = "border-gray-300 dark:border-gray-700 focus:border-cerulean-500 dark:focus:border-cerulean-500 focus:ring-cerulean-500"
-)
+// drawn says that the script of the design puts an element of its own around the field.
+func (i In) drawn() bool {
+	switch i.Attrs["type"] {
+	case "number", "date", "time":
+		return true
+	}
+	return false
+}
 
 // F is a field: label, input, help and error.
 type F struct {
@@ -140,22 +166,11 @@ type F struct {
 
 var ownMargin = regexp.MustCompile(`(^|\s)m[tby]?-`)
 
-func errorClass(class string, banner bool) string {
-	look, margin := "text-xs text-red-600 dark:text-red-400", "mt-1.5"
-	if banner {
-		look = "gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300"
-		margin = "mb-4"
-	}
-	if ownMargin.MatchString(class) {
-		margin = ""
-	}
-	return cls("flex items-start gap-1.5", look, margin, class)
-}
-
 // H is the head of a page.
 type H struct {
 	Title           string
 	Back, BackLabel string
+	Logo            string // app id
 	Badge, Sub      templ.Component
 	Actions         templ.Component
 }
@@ -170,6 +185,9 @@ type Page struct {
 	Error   string // messages from the request before
 	Success string
 }
+
+// design is the address of a file of the design; the version makes a new ProxApps load it again.
+func (p Page) design(file string) string { return "/pk95/" + file + "?v=" + url.QueryEscape(p.Version) }
 
 func (p Page) title() string {
 	if p.Title == "" {

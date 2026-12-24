@@ -24,7 +24,7 @@ async function request(method, url, body) {
         body: body ? JSON.stringify(body) : undefined,
     });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new HttpError(response.status, data.errors?.password?.[0] ?? '');
+    if (!response.ok) throw new HttpError(response.status, data.errors?.password?.[0] ?? data.error ?? '');
     return data;
 }
 
@@ -48,6 +48,8 @@ function explain(e, rejected) {
     if (!(e instanceof HttpError)) return 'Das hat nicht geklappt. Bitte versuche es noch einmal.';
     if (e.status === 419 || e.status === 401) return 'Die Sitzung ist abgelaufen. Bitte lade die Seite neu.';
     if (e.status === 429) return 'Zu viele Versuche. Bitte warte einen Moment.';
+    // a 403 with a reason is a refusal the user should read (demo: "In der Demo nicht möglich.")
+    if (e.status === 403 && e.message) return e.message;
     return e.status === 422 ? (e.message || rejected) : 'PK95 ProxApps hat nicht richtig geantwortet. Bitte versuche es noch einmal.';
 }
 
@@ -113,7 +115,7 @@ export function registerPasskeys(Alpine) {
             try {
                 const text = await action();
                 await this.$wire.$refresh();
-                this.$dispatch('notice', { kind: 'success', text });
+                window.pk95ui.toast('success', text);
             } catch (e) {
                 if (e instanceof HttpError && e.status === 423) {
                     this.offen = action;

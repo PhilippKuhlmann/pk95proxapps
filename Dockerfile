@@ -7,6 +7,8 @@ COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY resources resources
 COPY internal internal
+# the styles take the fonts and blocks of PK95 Design from public/pk95
+COPY public/pk95 public/pk95
 COPY vite.config.js .gitignore ./
 RUN npm run build
 

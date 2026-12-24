@@ -320,7 +320,7 @@ type resource struct {
 
 var resources = []resource{
 	{"cores", "CPU-Kerne", "", "1", func(v *values) *num { return &v.Cores }, func(n *needs) text { return n.Cores }},
-	{"memory", "Arbeitsspeicher", "MB", "64", func(v *values) *num { return &v.Memory }, func(n *needs) text { return n.Memory }},
+	{"memory", "RAM", "MB", "64", func(v *values) *num { return &v.Memory }, func(n *needs) text { return n.Memory }},
 	{"swap", "Swap", "MB", "0", func(v *values) *num { return &v.Swap }, func(n *needs) text { return n.Swap }},
 	{"disk", "Disk", "GB", "1", func(v *values) *num { return &v.Disk }, func(n *needs) text { return n.Disk }},
 }

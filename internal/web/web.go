@@ -89,7 +89,7 @@ func (s *Server) Handler() http.Handler {
 	}
 
 	files := http.FileServerFS(s.public)
-	for _, dir := range []string{"/build/", "/fonts/", "/img/", "/ui/", "/favicon.ico", "/robots.txt"} {
+	for _, dir := range []string{"/build/", "/pk95/", "/favicon.ico", "/robots.txt"} {
 		mux.Handle("GET "+dir, static(files))
 	}
 	mux.HandleFunc("GET "+s.live.Prefix+"/livewire.min.js", live.ServeScript)
@@ -119,7 +119,7 @@ func (s *Server) Handler() http.Handler {
 	member("POST /user/passkeys", s.confirmed(s.limited(s.addPasskey)))
 	member("DELETE /user/passkeys/{id}", s.confirmed(s.removePasskey))
 
-	member("GET /{$}", s.component("dashboard", "dashboard", titled("Dashboard")))
+	member("GET /{$}", s.component("dashboard", "dashboard", titled("Start")))
 	member("GET /apps", s.component("apps", "apps", titled("App-Katalog")))
 	member("GET /apps/{id}", s.component("deploy", "apps", s.deployPage))
 	member("GET /apps/{id}/icon", s.api.Icon)
@@ -324,6 +324,15 @@ var errorTitles = map[int]string{
 	http.StatusTooManyRequests: "Zu viele Anfragen", http.StatusInternalServerError: "Interner Fehler",
 }
 
+// errorTexts say what to do when the page has nothing more exact.
+var errorTexts = map[int]string{
+	http.StatusForbidden:           "Für diese Seite fehlt dir die Berechtigung.",
+	http.StatusNotFound:            "Diese Seite gibt es nicht. Vielleicht ist der Link veraltet.",
+	419:                            "Die Seite war zu lange offen. Bitte lade sie neu und versuche es noch einmal.",
+	http.StatusTooManyRequests:     "Bitte warte einen Moment und versuche es dann noch einmal.",
+	http.StatusInternalServerError: "Etwas ist schiefgegangen. Bitte lade die Seite neu. Hilft das nicht, steht der Grund im Log des Containers.",
+}
+
 // fail answers with an error page, or JSON for scripts. Server errors name no details.
 func (s *Server) fail(w http.ResponseWriter, r *http.Request, code int, text string) {
 	if s.env == nil || wantsJSON(r) {
@@ -333,6 +342,9 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, code int, text str
 	title, ok := errorTitles[code]
 	if !ok {
 		title = http.StatusText(code)
+	}
+	if text == "" {
+		text = errorTexts[code]
 	}
 	s.render(w, r, code, ui.ErrorPage(ui.Page{Env: s.env}, strconv.Itoa(code), title, text))
 }

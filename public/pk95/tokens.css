@@ -1,0 +1,101 @@
+/*
+ * PK95 Design: die festen Werte. Nur hier stehen Farben, Schriftgrößen, Ecken und Abstände.
+ * light-dark(hell, dunkel): der erste Wert gilt im hellen, der zweite im dunklen Erscheinungsbild.
+ * build.mjs liest diese Datei: Farbseite und Kontrastprüfung der Webseite entstehen daraus.
+ */
+:root {
+  color-scheme: light dark;
+
+  /* Die vier Farben. Ein Wert je Farbe, in Hell und Dunkel derselbe. */
+  --pk-red: #dc2626;
+  --pk-yellow: #f59e0b;
+  --pk-green: #16a34a;
+  --pk-blue: #1f73d6;
+
+  /* Knopf unter dem Mauszeiger */
+  --pk-red-hover: #b91c1c;
+  --pk-blue-hover: #1a5cad;
+
+  /* text: farbige Schrift auf Karte oder Seite. bg + ink: Badge. soft + line: Hinweis. */
+  --pk-red-text: light-dark(#b91c1c, #f87171);
+  --pk-red-bg: light-dark(#fee2e2, #7f1d1d);
+  --pk-red-ink: light-dark(#991b1b, #fecaca);
+  --pk-red-soft: light-dark(#fef2f2, #3a2029);
+  --pk-red-line: light-dark(#fca5a5, #991b1b);
+
+  --pk-yellow-text: light-dark(#92400e, #fbbf24);
+  --pk-yellow-bg: light-dark(#fef3c7, #78350f);
+  --pk-yellow-ink: light-dark(#78350f, #fde68a);
+  --pk-yellow-soft: light-dark(#fffbeb, #362b20);
+  --pk-yellow-line: light-dark(#fcd34d, #92400e);
+
+  --pk-green-text: light-dark(#166534, #4ade80);
+  --pk-green-bg: light-dark(#dcfce7, #14532d);
+  --pk-green-ink: light-dark(#166534, #bbf7d0);
+  --pk-green-soft: light-dark(#f0fdf4, #1b352f);
+  --pk-green-line: light-dark(#86efac, #166534);
+
+  --pk-blue-text: light-dark(#1a5cad, #59b0ff);
+  --pk-blue-bg: light-dark(#d9edff, #1b4176);
+  --pk-blue-ink: light-dark(#1b4d8e, #bce0ff);
+  --pk-blue-soft: light-dark(#eef7ff, #1c2f4a);
+  --pk-blue-line: light-dark(#bce0ff, #1b4d8e);
+
+  /* Grau: alles, was keine Bedeutung trägt */
+  --pk-page: light-dark(#f3f4f6, #111827);
+  --pk-panel: light-dark(#ffffff, #1f2937);
+  --pk-panel-2: light-dark(#f9fafb, #18212f);
+  --pk-hover: light-dark(#f3f4f6, #374151);
+  --pk-line: light-dark(#e5e7eb, #374151);
+  --pk-line-soft: light-dark(#f3f4f6, #2b3646);
+  --pk-control: light-dark(#d1d5db, #4b5563);
+  --pk-field: light-dark(#ffffff, #374151);
+  --pk-field-line: light-dark(#858e9d, #8b95a5);
+  --pk-track: light-dark(#e5e7eb, #0b111c);
+  --pk-track-on: light-dark(#ffffff, #374151);
+  --pk-ink: light-dark(#111827, #f3f4f6);
+  --pk-ink-2: light-dark(#374151, #e5e7eb);
+  --pk-muted: light-dark(#5f6877, #9ca3af);
+  --pk-faint: light-dark(#9ca3af, #6b7280);
+  --pk-gray-bg: light-dark(#e5e7eb, #374151);
+  --pk-gray-ink: light-dark(#374151, #e5e7eb);
+
+  /* Marke: Name in der Kopfleiste, dunkler Grund von Logo und Konsole */
+  --pk-brand: light-dark(#1f3d6e, #f3f4f6);
+  --pk-brand-dark: #0d1e35;
+
+  /* Schrift */
+  --pk-font: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --pk-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --pk-text-badge: 11px;
+  --pk-text-small: 12px;
+  --pk-text: 14px;
+  --pk-text-field: 16px;
+  --pk-text-section: 16px;
+  --pk-text-dialog: 18px;
+  --pk-text-title: 24px;
+
+  /* Abstände: Vielfache von 4 */
+  --pk-space-1: 4px;
+  --pk-space-2: 8px;
+  --pk-space-3: 12px;
+  --pk-space-4: 16px;
+  --pk-space-5: 20px;
+  --pk-space-6: 24px;
+  --pk-space-10: 40px;
+
+  /* Ecken: fast eckig */
+  --pk-radius-badge: 2px;
+  --pk-radius: 3px;
+  --pk-radius-panel: 4px;
+  --pk-radius-round: 9999px;
+
+  /* Schatten: Karte, Menü, Dialog */
+  --pk-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+  --pk-shadow-menu: 0 10px 15px -3px rgb(0 0 0 / 0.12), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --pk-shadow-dialog: 0 20px 25px -5px rgb(0 0 0 / 0.18), 0 8px 10px -6px rgb(0 0 0 / 0.12);
+}
+
+/* Fest gewähltes Erscheinungsbild. Gilt auch für einen Teil der Seite. */
+.dark, [data-theme="dark"] { color-scheme: dark; }
+.light, [data-theme="light"] { color-scheme: light; }

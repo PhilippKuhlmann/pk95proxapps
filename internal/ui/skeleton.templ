@@ -1,0 +1,171 @@
+package ui
+
+// A skeleton stands on the page until it has loaded: the same containers, margins and grids as the real
+// page, so nothing jumps. It only shows after a short delay (.skeleton in app.css).
+
+const surface = "pk-panel pk-panel--flush"
+
+// bar widths that vary from row to row, so a table does not look like graph paper
+var barWidths = []string{"w-3/4", "w-1/2", "w-2/3", "w-5/6", "w-2/5", "w-3/5"}
+
+// Skeleton is the frame, class that of the page's root; the children are the parts.
+templ Skeleton(class string) {
+	<div class={ cls("skeleton", class) } aria-busy="true" data-skeleton>
+		<span class="pk-sr" role="status">Wird geladen …</span>
+		{ children... }
+	</div>
+}
+
+// SkHeader is the head: logo "" = none, sub lines below the title, buttons on the right.
+// With wide the buttons are one group of that width.
+templ SkHeader(env *Env, logo, title string, sub, buttons int, wide string) {
+	<div class="flex w-full flex-wrap items-center justify-between gap-3 px-3 pt-4 pb-1" aria-hidden="true">
+		<div class="flex min-w-0 flex-col">
+			<h1 class="flex items-center gap-3 text-2xl font-semibold text-ink">
+				if logo != "" {
+					@AppLogo(env, logo, 28, "")
+				}
+				{ title }
+			</h1>
+			for i := range sub {
+				<span class={ when(i == 0, "mt-0.5 ", "") + "flex h-5 items-center" }><span class={ "skeleton-bar h-3 max-w-full", when(i == 0, "w-40", "w-64") }></span></span>
+			}
+		</div>
+		if buttons > 0 {
+			<div class="flex flex-wrap items-center gap-2 sm:gap-3">
+				for i := range buttons {
+					<span class={ "skeleton-bar h-9 rounded-lg", when(wide != "", wide, when(i == 0, "w-32", "w-24")) }></span>
+				}
+			</div>
+		}
+	</div>
+}
+
+// SkTiles are n figures in a grid.
+templ SkTiles(n int, grid, height string) {
+	<div class={ "m-3 grid gap-3", grid } aria-hidden="true">
+		for range n {
+			<div class={ surface, height, "flex items-center gap-2 rounded-lg px-2.5 py-2" }>
+				<span class="skeleton-bar h-7 w-7 shrink-0 rounded-md"></span>
+				<span class="flex min-w-0 flex-1 flex-col gap-1.5">
+					<span class="skeleton-bar h-3.5 w-10"></span>
+					<span class="skeleton-bar h-2.5 w-20 max-w-full"></span>
+				</span>
+			</div>
+		}
+	</div>
+}
+
+// SkPanel is a section of about that height.
+templ SkPanel(height string) {
+	@skPanel(height, 0)
+}
+
+templ skPanel(height string, i int) {
+	<div class={ surface, height, "m-3 flex flex-col overflow-hidden p-5" } aria-hidden="true">
+		<span class="skeleton-bar h-4 w-40 max-w-full shrink-0"></span>
+		<span class="skeleton-bar mt-3 h-3 w-full max-w-md shrink-0"></span>
+		<span class={ "skeleton-bar mt-2 h-3 max-w-sm shrink-0", barWidths[i%len(barWidths)] }></span>
+		<span class="skeleton-bar mt-4 min-h-0 flex-1 rounded-lg opacity-60"></span>
+	</div>
+}
+
+// SkCards are n cards in a grid.
+templ SkCards(n int, height, grid string) {
+	<div class={ "m-3 grid grid-cols-1 gap-3", grid } aria-hidden="true">
+		for i := range n {
+			<div class={ surface, height, "flex flex-col gap-2 overflow-hidden p-5" }>
+				<span class="skeleton-bar h-4 w-1/2 shrink-0"></span>
+				<span class={ "skeleton-bar h-3 shrink-0", barWidths[i%len(barWidths)] }></span>
+				<span class="skeleton-bar h-3 w-1/3 shrink-0"></span>
+			</div>
+		}
+	</div>
+}
+
+// SkCard is a single tile with its title.
+templ SkCard(title, height string) {
+	<div class={ surface, height, "flex flex-col overflow-hidden p-5" }>
+		<div class="font-bold text-ink">{ title }</div>
+		<div class="mt-3 flex min-h-0 flex-1 flex-col gap-2" aria-hidden="true">
+			<span class="skeleton-bar h-4 w-2/3 shrink-0"></span>
+			<span class="skeleton-bar h-4 w-1/2 shrink-0"></span>
+			<span class="skeleton-bar mt-2 min-h-0 flex-1 rounded-lg opacity-60"></span>
+		</div>
+	</div>
+}
+
+// SkPanels are sections side by side.
+templ SkPanels(n int, height, grid string) {
+	<div class={ "grid grid-cols-1", grid } aria-hidden="true">
+		for i := range n {
+			@skPanel(height, i)
+		}
+	</div>
+}
+
+// SkFilters is a bar with a search field and n-1 dropdowns; above is its margin to the part before it when it is not the usual one.
+templ SkFilters(n int, above string) {
+	<div class={ "mx-3 flex flex-wrap items-center gap-2", when(above == "", "mt-2", above) } aria-hidden="true">
+		for i := range n {
+			<span class={ surface, "h-[38px] w-full rounded-lg", when(i == 0, "sm:w-64", "sm:w-48") }></span>
+		}
+	</div>
+}
+
+// SkTabs are n tabs.
+templ SkTabs(n int) {
+	<div class="mx-3 mt-2 max-w-full overflow-x-hidden" aria-hidden="true">
+		<div class="inline-flex min-w-full gap-1 rounded-lg bg-gray-bg p-1 sm:min-w-0">
+			for i := range n {
+				<span class={ when(i == 0, "bg-panel shadow-xs", ""), "flex min-h-9 flex-1 items-center justify-center rounded-md px-4 max-sm:min-h-11 sm:w-28 sm:flex-none" }>
+					<span class="skeleton-bar h-3 w-14"></span>
+				</span>
+			}
+		</div>
+	</div>
+}
+
+// SkTable is a table; like in the real ones the middle columns only show from md on.
+templ SkTable(rows, cols, lines int) {
+	{{
+		cell := func(c int) string { return when(c >= 2 && c < cols-1, "hidden md:flex", "flex") }
+		last := func(c int, yes, no string) string { return when(c == cols-1, yes, no) }
+	}}
+	<div class={ surface, "m-3 overflow-hidden" } aria-hidden="true">
+		<div class="flex gap-6 border-b border-line px-4 py-3">
+			for c := range cols {
+				<span class={ cell(c), "h-4 flex-1 items-center", last(c, "justify-end", "") }><span class="skeleton-bar h-2.5 w-16"></span></span>
+			}
+		</div>
+		<div class="divide-y divide-line-soft">
+			for r := range rows {
+				<div class="flex gap-6 px-4 py-3">
+					for c := range cols {
+						<span class={ cell(c), "min-w-0 flex-1 flex-col justify-center gap-1.5", last(c, "items-end", ""), when(lines > 1, "min-h-[2.375rem]", "min-h-5") }>
+							<span class={ "skeleton-bar h-3.5", last(c, "w-16", barWidths[(r+c)%len(barWidths)]) }></span>
+							if lines > 1 && c == 0 {
+								<span class="skeleton-bar h-2.5 w-1/3"></span>
+							}
+						</span>
+					}
+				</div>
+			}
+		</div>
+	</div>
+}
+
+// SkForm is a form with n fields in two columns.
+templ SkForm(n int) {
+	<div class={ surface, "m-3 p-5" } aria-hidden="true">
+		<span class="skeleton-bar block h-4 w-40"></span>
+		<div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+			for range n {
+				<div class="flex flex-col gap-2">
+					<span class="skeleton-bar h-3 w-28"></span>
+					<span class="h-10 rounded-lg border border-line"></span>
+				</div>
+			}
+		</div>
+	</div>
+}

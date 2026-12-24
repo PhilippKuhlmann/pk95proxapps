@@ -1,6 +1,7 @@
 package pages
 
 import (
+	"strconv"
 	"cmp"
 	"fmt"
 	"pk95proxapps/internal/live"
@@ -10,23 +11,37 @@ import (
 templ startView(c *live.Ctx, p *start) {
 	<div class="p-3 sm:p-5">
 		<div class="mb-5 flex flex-wrap items-center justify-between gap-3">
-			<div class="text-3xl font-CoconPro text-gray-900 dark:text-gray-100">PK95 ProxApps</div>
-			@rollOut("/apps", "App ausrollen")
+			<div class="text-3xl font-semibold text-ink">PK95 ProxApps</div>
+			@rollOut(p.Link("apps"), "App ausrollen")
 		</div>
-		<div class="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
-			@tile("/connections", "server", "Verbindungen", len(p.connections), "bg-cerulean-50 text-cerulean-600 group-hover:bg-cerulean-100 dark:text-cerulean-400")
-			@tile("/apps", "apps", "Apps im Katalog", len(p.apps), "bg-cerulean-50 text-cerulean-600 group-hover:bg-cerulean-100 dark:text-cerulean-400")
-			@tile("/deployments", "check", "Erfolgreich ausgerollt", p.counts["success"], "bg-green-50 text-green-600 group-hover:bg-green-100 dark:text-green-400")
-			@tile("/deployments", "clock", "Laufend", p.counts["queued"]+p.counts["running"], "bg-cerulean-50 text-cerulean-600 group-hover:bg-cerulean-100 dark:text-cerulean-400")
-			@tile("/deployments", "warn", "Fehlgeschlagen", p.counts["failed"], "bg-rose-50 text-rose-600 group-hover:bg-rose-100 dark:text-rose-400")
-		</div>
+		// what needs doing stands first, then the figures
 		if len(p.connections) == 0 {
-			@ui.Callout(ui.Note{Title: "Noch keine Proxmox-Verbindung", Class: "mb-5", Actions: plusLink("/connections/new", "Verbindung anlegen"), Attrs: ui.A{"wire:key": "no-connection"}}) {
+			@ui.Callout(ui.Note{Title: "Noch keine Proxmox-Verbindung", Class: "mb-5", Actions: plusLink(p.Link("connection-form"), "Verbindung anlegen"), Attrs: ui.A{"wire:key": "no-connection"}}) {
 				Verbinde zuerst deinen Proxmox-Server oder -Cluster über ein API-Token. Danach kannst du Apps mit wenigen Klicks ausrollen.
 			}
-		} else {
+		}
+		if n := p.counts["failed"]; n > 0 {
+			@ui.Callout(ui.Note{Title: ui.When(n == 1, "1 Deployment ist fehlgeschlagen", strconv.Itoa(n)+" Deployments sind fehlgeschlagen"), Bad: true, Class: "mb-5",
+				Actions: ui.LinkButton(p.Link("deployments")+"?status=failed", ui.B{Color: "gray", Label: "Ansehen"}), Attrs: ui.A{"wire:key": "failed"}}) {
+				Im Protokoll jedes Deployments steht, woran es gescheitert ist. Von dort rollst du es erneut aus oder entfernst den Container.
+			}
+		}
+		if len(p.shelfErrors) > 0 {
+			@ui.Callout(ui.Note{Title: ui.When(len(p.shelfErrors) == 1, "Eine App im Katalog ist fehlerhaft", strconv.Itoa(len(p.shelfErrors))+" Apps im Katalog sind fehlerhaft"), Warn: true, Class: "mb-5",
+				Actions: ui.LinkButton(p.Link("apps"), ui.B{Color: "gray", Label: "Zum Katalog"}), Attrs: ui.A{"wire:key": "catalog-errors"}}) {
+				Sie fehlen im Katalog, bis ihre app.yaml korrigiert ist.
+			}
+		}
+		<div class="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
+			@ui.Tile(p.Link("connections"), "server", strconv.Itoa(len(p.connections)), "Verbindungen", "")
+			@ui.Tile(p.Link("apps"), "apps", strconv.Itoa(len(p.apps)), "Apps im Katalog", "")
+			@ui.Tile(p.Link("deployments")+"?status=success", "check", strconv.Itoa(p.counts["success"]), "Erfolgreich ausgerollt", "green")
+			@ui.Tile(p.Link("deployments")+"?status=active", "clock", strconv.Itoa(p.counts["queued"]+p.counts["running"]), "Laufend", "")
+			@ui.Tile(p.Link("deployments")+"?status=failed", "warn", strconv.Itoa(p.counts["failed"]), "Fehlgeschlagen", ui.When(p.counts["failed"] > 0, "red", ""))
+		</div>
+		if len(p.connections) > 0 {
 			if p.profiles == 0 {
-				@ui.Callout(ui.Note{Title: "Tipp: Netzwerkprofil anlegen", Class: "mb-5", Actions: ui.LinkButton("/settings/profiles/new", ui.B{Color: "gray", Label: "Profil anlegen"}), Attrs: ui.A{"wire:key": "no-profile"}}) {
+				@ui.Callout(ui.Note{Title: "Tipp: Netzwerkprofil anlegen", Class: "mb-5", Actions: ui.LinkButton(p.Link("profile-form"), ui.B{Color: "gray", Label: "Profil anlegen"}), Attrs: ui.A{"wire:key": "no-profile"}}) {
 					Mit einem Netzwerkprofil (Bridge, VLAN, Netz, Gateway, IP-Pool, VMID-Muster) schlägt PK95 ProxApps freie IPs und passende VMIDs automatisch vor.
 				}
 			}
@@ -40,30 +55,30 @@ templ startView(c *live.Ctx, p *start) {
 			</div>
 		}
 		<div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-			@shelfTile("Letzte Deployments", "/deployments", "Alle anzeigen") {
+			@shelfTile("Letzte Deployments", p.Link("deployments"), "Alle anzeigen") {
 				if len(p.recent) == 0 {
-					<div class="px-3 py-8 text-center text-sm text-gray-500 dark:text-gray-400">Noch nichts ausgerollt.</div>
+					<div class="px-3 py-8 text-center text-sm text-muted">Noch nichts ausgerollt.</div>
 				} else {
-					<div class="divide-y divide-gray-100 dark:divide-gray-700">
+					<div class="divide-y divide-line-soft">
 						for _, d := range p.recent {
-							@newest(&d)
+							@newest(p, &d)
 						}
 					</div>
 				}
 			}
-			@shelfTile("App-Katalog", "/apps", "Katalog öffnen") {
+			@shelfTile("App-Katalog", p.Link("apps"), "Katalog öffnen") {
 				if len(p.apps) == 0 {
-					<div class="px-3 py-8 text-center text-sm text-gray-500 dark:text-gray-400">Der Katalog ist leer.</div>
+					<div class="px-3 py-8 text-center text-sm text-muted">Der Katalog ist leer.</div>
 				} else {
-					<div class="divide-y divide-gray-100 dark:divide-gray-700">
+					<div class="divide-y divide-line-soft">
 						for _, a := range p.apps {
-							<a href={ templ.URL(deployURL(a.ID)) } class={ lineLink, "gap-3" }>
+							<a href={ templ.URL(p.to("deploy", "app", a.ID)) } class={ lineLink, "gap-3" }>
 								@appIcon(a.ID, a.HasIcon, "h-9 w-9")
 								<span class="min-w-0 flex-1">
-									<span class="block truncate text-gray-800 dark:text-gray-100">{ a.Name }</span>
-									<span class="block truncate text-xs text-gray-500 dark:text-gray-400">{ a.Summary }</span>
+									<span class="block truncate text-ink">{ a.Name }</span>
+									<span class="block truncate text-xs text-muted">{ a.Summary }</span>
 								</span>
-								<span class="shrink-0 text-sm font-medium text-cerulean-600 dark:text-cerulean-400">Ausrollen</span>
+								<span class="shrink-0 text-sm font-medium text-blue-text">Ausrollen</span>
 							</a>
 						}
 					</div>
@@ -73,33 +88,21 @@ templ startView(c *live.Ctx, p *start) {
 	</div>
 }
 
-const lineLink = "flex items-center py-2.5 -mx-2 px-2 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+const lineLink = "flex items-center py-2.5 -mx-2 px-2 rounded-lg hover:bg-hover transition-colors"
 
-templ newest(d *deployment) {
-	<a href={ templ.URL(deploymentURL(d.ID)) } class={ lineLink, "justify-between gap-3" }>
+templ newest(p *start, d *deployment) {
+	<a href={ templ.URL(p.to("deployment", "id", d.ID)) } class={ lineLink, "justify-between gap-3" }>
 		<span class="min-w-0">
-			<span class="block truncate text-gray-800 dark:text-gray-100">{ d.Hostname } <span class={ softText }>· { d.AppName }</span></span>
-			<span class="block truncate text-xs text-gray-500 dark:text-gray-400">
-				<span class="font-mono">CT { fmt.Sprint(d.VMID) }</span>
+			<span class="block pk-break--any text-ink">{ d.Hostname } <span class={ softText }>· { d.AppName }</span></span>
+			<span class="block text-xs text-muted">
+				<span class="pk-nowrap font-mono">CT { fmt.Sprint(d.VMID) }</span>
 				if d.IP != "" {
-					· { d.IP }
+					· <span class="pk-nowrap">{ d.IP }</span>
 				}
-				· { d.Node } · { when(d.Created) }
+				· { d.Node } · <span class="pk-nowrap">{ when(d.Created) }</span>
 			</span>
 		</span>
-		@ui.Pill(d.Status, "shrink-0")
-	</a>
-}
-
-templ tile(href, icon, label string, n int, tone string) {
-	<a href={ templ.URL(href) } class="group flex items-center gap-2 px-2.5 py-2 bg-white rounded-lg border border-gray-200 shadow-xs transition hover:border-cerulean-300 hover:shadow-md dark:bg-gray-800 dark:border-gray-700 dark:hover:border-cerulean-500">
-		<span class={ "flex items-center justify-center w-7 h-7 rounded-md transition-colors shrink-0 dark:bg-gray-700", tone }>
-			@ui.Icon(ui.I{Name: icon, Class: "w-4 h-4", Stroke: "1.8"})
-		</span>
-		<span class="flex min-w-0 flex-col">
-			<span class="text-base font-bold leading-none text-chathams-blue-800 dark:text-gray-100">{ fmt.Sprint(n) }</span>
-			<span class="mt-0.5 text-xs leading-tight break-words hyphens-auto text-gray-500 dark:text-gray-400">{ label }</span>
-		</span>
+		@ui.Pill(jobState(d.Status), "shrink-0")
 	</a>
 }
 
@@ -107,7 +110,7 @@ templ tile(href, icon, label string, n int, tone string) {
 templ shelfTile(title, href, more string) {
 	@ui.Panel(ui.P{Class: "flex h-96 flex-col"}) {
 		<div class="mb-4 flex shrink-0 items-center justify-between gap-3">
-			<div class="text-2xl font-CoconPro text-gray-900 dark:text-gray-100">{ title }</div>
+			<div class={ titleClass }>{ title }</div>
 			<div class="shrink-0">
 				<a href={ templ.URL(href) } class={ "text-sm", link }>{ more }</a>
 			</div>
@@ -120,41 +123,47 @@ templ shelfTile(title, href, more string) {
 
 // ---- one connection ----------------------------------------------------------------------------
 templ connectionWaits() {
-	<div class="flex min-h-14 items-center gap-3 rounded-xl border bg-white px-4 py-3 shadow-xs dark:bg-gray-800 border-gray-200 dark:border-gray-700">
-		<span class="h-3 w-3 shrink-0 rounded-full bg-gray-300 animate-pulse dark:bg-gray-600"></span>
-		<div class="min-w-0 flex-1 text-sm text-gray-500 dark:text-gray-400">Verbindung wird abgefragt …</div>
+	<div class="flex min-h-14 items-center gap-3 rounded-xl border bg-panel px-4 py-3 shadow-xs border-line">
+		<span class="h-3 w-3 shrink-0 rounded-full bg-track animate-pulse"></span>
+		<div class="min-w-0 flex-1 text-sm text-muted">Verbindung wird abgefragt …</div>
+	</div>
+}
+
+templ connectionSilent(reason string) {
+	<div>
+		<div class="rounded-xl border border-line bg-panel px-4 py-3 text-sm text-muted shadow-xs">{ reason }</div>
 	</div>
 }
 
 templ connectionView(p *connectionStatus, s *server) {
 	<div>
-		<div class={ "rounded-xl border bg-white px-4 py-3 shadow-xs dark:bg-gray-800", ui.When(s.OK, "border-gray-200 dark:border-gray-700", "border-red-300 dark:border-red-700") }>
+		<div class={ "rounded-xl border bg-panel px-4 py-3 shadow-xs", ui.When(s.OK, "border-line", "border-red-line") }>
 			<div class="flex min-h-8 items-center gap-3">
 				{{ state := ui.When(s.OK, "erreichbar", "nicht erreichbar") }}
-				<span class={ "h-3 w-3 shrink-0 rounded-full", ui.When(s.OK, "bg-emerald-500", "bg-red-500") } role="img" aria-label={ state } data-tip={ state }></span>
+				<span class={ "h-3 w-3 shrink-0 rounded-full", ui.When(s.OK, "bg-green", "bg-red") } role="img" aria-label={ state } data-pk-tip={ state }></span>
 				<div class="min-w-0 flex-1">
 					<div class="flex flex-wrap items-baseline gap-x-2 text-sm">
-						<a href={ templ.URL(connectionURL(p.ID)) } class="shrink-0 font-semibold text-gray-900 hover:text-cerulean-600 dark:text-gray-100 dark:hover:text-cerulean-400">{ p.Name }</a>
-						<span class="truncate font-mono text-xs text-gray-500 dark:text-gray-400">{ p.URL }</span>
+						<a href={ templ.URL(connectionURL(p.ID)) } class="min-w-0 pk-break--any font-semibold text-ink hover:text-blue-text">{ p.Name }</a>
+						<span class="truncate font-mono text-xs text-muted">{ p.URL }</span>
 					</div>
 					if s.OK {
-						<div class="truncate text-xs text-gray-600 dark:text-gray-300">Proxmox VE { cmp.Or(s.Version, "?") } · { fmt.Sprint(len(s.Nodes)) } Node(s) · { fmt.Sprint(s.Guests) } Gäste</div>
+						<div class="truncate text-xs text-ink-2">Proxmox VE { cmp.Or(s.Version, "?") } · { fmt.Sprint(len(s.Nodes)) } Node(s) · { fmt.Sprint(s.Guests) } Gäste</div>
 					} else {
-						<div class="text-xs text-red-700 wrap-anywhere dark:text-red-300">{ s.Error }</div>
+						<div class="text-xs text-red-text wrap-anywhere">{ s.Error }</div>
 					}
 				</div>
-				<button type="button" wire:click="$refresh" data-tip="Neu abfragen" aria-label="Neu abfragen" class="shrink-0 rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-cerulean-600 dark:hover:bg-gray-700">
+				<button type="button" wire:click="$refresh" data-pk-tip="Neu abfragen" aria-label="Neu abfragen" class="shrink-0 rounded-lg p-1.5 text-faint hover:bg-hover hover:text-blue-text">
 					@ui.Icon(ui.I{Name: "refresh", Class: "h-4 w-4", Attrs: ui.A{"wire:loading.class": "animate-spin"}})
 				</button>
 			</div>
 			if s.OK && len(s.Nodes) > 0 {
-				<div class="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 border-t border-gray-100 pt-3 sm:grid-cols-2 xl:grid-cols-3 dark:border-gray-700">
+				<div class="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 border-t border-line-soft pt-3 sm:grid-cols-2 xl:grid-cols-3">
 					for _, n := range s.Nodes {
 						<div class="min-w-0">
 							<div class="mb-1 flex items-center gap-2 text-sm">
-								<span class={ "h-2 w-2 shrink-0 rounded-full", ui.When(n.online(), "bg-emerald-500", "bg-red-500") }></span>
-								<span class="font-medium text-gray-900 dark:text-gray-100">{ n.Name }</span>
-								<span class="text-xs text-gray-500 dark:text-gray-400">
+								<span class={ "h-2 w-2 shrink-0 rounded-full", ui.When(n.online(), "bg-green", "bg-red") }></span>
+								<span class="font-medium text-ink">{ n.Name }</span>
+								<span class="text-xs text-muted">
 									if !n.online() {
 										offline
 									} else if n.MaxCPU > 0 {
@@ -179,9 +188,9 @@ templ connectionView(p *connectionStatus, s *server) {
 // ---- catalog -----------------------------------------------------------------------------------
 templ catalogView(p *catalog) {
 	<div>
-		@ui.Header(ui.H{Title: "App-Katalog", Actions: catalogSearch()})
+		@ui.Header(p.Env, ui.H{Title: "App-Katalog", Logo: App, Actions: ui.Search("search", "Katalog durchsuchen …", "w-full sm:w-64")})
 		for _, e := range p.shelf.Errors {
-			<div class="m-3 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300" role="alert" wire:key={ "error-" + e.File }>
+			<div class="pk-note pk-note--red m-3" role="alert" wire:key={ "error-" + e.File }>
 				@ui.Icon(ui.I{Name: "warn", Class: "mt-0.5 h-4 w-4 shrink-0"})
 				<span><span class="font-mono">{ e.File }</span> { e.Error }</span>
 			</div>
@@ -189,13 +198,13 @@ templ catalogView(p *catalog) {
 		@ui.Loading("search", "", false, ui.A{"wire:key": "list"}) {
 			{{ found := p.found() }}
 			if len(found) == 0 && p.Search != "" {
-				<div class="px-3 py-8 text-center text-gray-500 dark:text-gray-400">Keine App passt zu „{ p.Search }“.</div>
+				<div class="px-3 py-8 text-center text-muted">Keine App passt zu „{ p.Search }“.</div>
 			} else if len(found) == 0 {
 				@ui.Empty("Der Katalog ist leer. Apps liegen als catalog/<id>/app.yaml + install.sh vor.")
 			} else {
 				<div class="m-3 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
 					for _, a := range found {
-						@card(&a)
+						@card(p, &a)
 					}
 				</div>
 			}
@@ -203,30 +212,22 @@ templ catalogView(p *catalog) {
 	</div>
 }
 
-templ catalogSearch() {
-	<label class="relative">
-		<span class="sr-only">Katalog durchsuchen</span>
-		<svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"></path></svg>
-		<input type="search" wire:model.live.debounce.250ms="search" placeholder="Suche" class="rounded-sm border-gray-300 bg-white dark:border-gray-700 dark:bg-gray-800 text-gray-900 dark:text-gray-300 focus:border-cerulean-500 dark:focus:border-cerulean-500 focus:ring-cerulean-500 dark:focus:ring-cerulean-600 w-56 pl-9 pr-3 py-2 text-sm"/>
-	</label>
-}
-
-templ card(a *product) {
-	{{ href := templ.URL(deployURL(a.ID)) }}
+templ card(p *catalog, a *product) {
+	{{ href := templ.URL(p.to("deploy", "app", a.ID)) }}
 	@ui.Panel(ui.P{Class: "flex flex-col", Attrs: ui.A{"wire:key": "app-" + a.ID}}) {
 		<div class="flex items-start gap-4">
 			@appIcon(a.ID, a.HasIcon, "h-14 w-14 p-1.5")
 			<div class="min-w-0 flex-1">
 				<div class="flex flex-wrap items-center gap-2">
-					<a href={ href } class="text-xl font-CoconPro text-gray-900 hover:text-cerulean-600 dark:text-gray-100 dark:hover:text-cerulean-400">{ a.Name }</a>
+					<a href={ href } class="text-xl font-semibold text-ink hover:text-blue-text">{ a.Name }</a>
 					<span class={ badge }>{ a.Category }</span>
 				</div>
-				<p class="mt-1 text-sm text-gray-600 dark:text-gray-300">{ a.Summary }</p>
+				<p class="mt-1 text-sm text-ink-2">{ a.Summary }</p>
 			</div>
 		</div>
 		<div class="mt-4 flex flex-wrap gap-1.5">
 			@chip() {
-				@ui.Icon(ui.I{Name: "cpu", Class: "h-3.5 w-3.5 text-gray-400"})
+				@ui.Icon(ui.I{Name: "cpu", Class: "h-3.5 w-3.5 text-faint"})
 				{ string(cmp.Or(a.Resources.Cores, "?")) } { cores(a.Resources.Cores) }
 			}
 			@chip() {
@@ -240,17 +241,17 @@ templ card(a *product) {
 			}
 		</div>
 		<div class="mt-auto flex items-center justify-between gap-3 pt-5">
-			<span class="text-xs text-gray-500 dark:text-gray-400">
+			<span class="text-xs text-muted">
 				if a.Deployed > 0 {
-					<a href={ templ.URL("/deployments") } class="hover:text-cerulean-600">{ fmt.Sprint(a.Deployed) }× ausgerollt</a>
+					<a href={ templ.URL(p.Link("deployments")) } class="hover:text-blue-text">{ fmt.Sprint(a.Deployed) }× ausgerollt</a>
 				} else {
 					noch nicht ausgerollt
 				}
 				if a.Website != "" {
-					· <a href={ templ.URL(a.Website) } target="_blank" rel="noopener noreferrer" class="hover:text-cerulean-600">Website</a>
+					· <a href={ templ.URL(a.Website) } target="_blank" rel="noopener noreferrer" class="hover:text-blue-text">Website</a>
 				}
 			</span>
-			@rollOut(deployURL(a.ID), "Ausrollen")
+			@rollOut(p.to("deploy", "app", a.ID), "Ausrollen")
 		</div>
 	}
 }
@@ -258,7 +259,7 @@ templ card(a *product) {
 func cores(n text) string { return ui.When(n == "1" || n == "", "Kern", "Kerne") }
 
 templ chip() {
-	<span class="inline-flex items-center gap-1 rounded bg-gray-100 px-2 py-0.5 text-xs text-gray-700 dark:bg-gray-700 dark:text-gray-200">
+	<span class="pk-tag">
 		{ children... }
 	</span>
 }

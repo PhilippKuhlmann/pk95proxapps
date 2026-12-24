@@ -8,29 +8,33 @@ import (
 
 templ settingsView(p *settings) {
 	<div>
-		@ui.Header(ui.H{Title: "Einstellungen"})
+		@ui.Header(p.Env, ui.H{Title: "Einstellungen", Logo: App})
 		<div class="m-3 grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_28rem]">
 			@general()
 			<div class="flex min-w-0 flex-col gap-3">
 				@ownKey(p)
 			</div>
 		</div>
-		@ui.Header(ui.H{Title: "Netzwerkprofile", Sub: ui.Text("Bridge, VLAN, Netz, Gateway, IP-Pool und VMID-Muster als Vorlage für das Deploy-Formular."), Actions: plusLink("/settings/profiles/new", "Neues Profil")})
+		@ui.Header(p.Env, ui.H{Title: "Netzwerkprofile", Logo: App, Sub: ui.Text("Bridge, VLAN, Netz, Gateway, IP-Pool und VMID-Muster als Vorlage für das Deploy-Formular."), Actions: plusLink(p.Link("profile-form"), "Neues Profil")})
 		if len(p.profiles) == 0 {
 			@ui.Empty("Noch kein Netzwerkprofil angelegt.")
 		} else {
 			<div class="m-3">
-				<div class={ tableBox }>
-					<table class={ table }>
-						<thead class={ tableHead }>
+				<div class="pk-panel pk-panel--flush">
+					<table class="pk-table pk-table--stack">
+						<thead>
 							<tr>
-								@columns("Name", "Netz", "Bridge / VLAN", "Gateway", "IP-Pool", "VMID-Muster", "Firewall")
-								<th scope="col" class={ cell }><span class="sr-only">Aktionen</span></th>
+								@columns("Name", "Netz", "Bridge / VLAN")
+								<th scope="col" class="pk-col-1280">Gateway</th>
+								<th scope="col" class="pk-col-800">IP-Pool</th>
+								<th scope="col" class="pk-col-1280">VMID-Muster</th>
+								<th scope="col" class="pk-col-800">Firewall</th>
+								<th scope="col"><span class="sr-only">Aktionen</span></th>
 							</tr>
 						</thead>
 						<tbody>
 							for _, n := range p.profiles {
-								@profileRow(&n)
+								@profileRow(p, &n)
 							}
 						</tbody>
 					</table>
@@ -44,13 +48,13 @@ templ general() {
 	<form wire:submit="save" class="min-w-0">
 		@ui.Panel(ui.P{}) {
 			<div class={ titleClass }>Allgemein</div>
-			<p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Vorgaben für neue Deployments. Sie lassen sich im Formular je Deployment anpassen.</p>
+			<p class="mt-1 text-sm text-muted">Vorgaben für neue Deployments. Sie lassen sich im Formular je Deployment anpassen.</p>
 			@ui.Section("VMIDs", false)
 			<div class={ twoColumns }>
 				@ui.TextField(ui.T{Model: "form.vmid_min", ID: "s-min", Label: "VMID von", Required: true, Type: "number", Mono: true, Attrs: ui.A{"min": "100"}})
 				@ui.TextField(ui.T{Model: "form.vmid_max", ID: "s-max", Label: "VMID bis", Required: true, Type: "number", Mono: true})
 				@ui.TextField(ui.T{Model: "form.vmid_pattern", ID: "s-pattern", Label: "Standard-VMID-Muster", Mono: true, Look: "sm:max-w-xs", Class: "sm:col-span-2", Attrs: ui.A{"placeholder": "{o3}{o4:03}", "autocomplete": "off"}})
-				<span class="mt-1 block text-xs text-gray-500 sm:col-span-2 dark:text-gray-400">
+				<span class="-mt-1 block text-xs text-muted sm:col-span-2">
 					Leitet die VMID aus der statischen IP ab: <span class="font-mono">{ "{o3}{o4:03}" }</span> macht aus 192.0.2.55 die 2055 und aus 198.51.100.40 die 100040. Ein Muster im Netzwerkprofil hat Vorrang. Ohne Muster (oder bei DHCP) wird die erste freie VMID im Bereich vorgeschlagen.
 				</span>
 			</div>
@@ -69,7 +73,7 @@ templ general() {
 				</div>
 				@ui.TextArea(ui.T{Model: "form.authorized_keys", ID: "s-keys", Label: "SSH-Schlüssel für root", Class: "sm:col-span-2", Help: "Werden in jedem neuen Container hinterlegt. Ein öffentlicher Schlüssel pro Zeile.", Attrs: ui.A{"placeholder": "ssh-ed25519 AAAA… user@host"}}, 4)
 			</div>
-			<div class="mt-6 flex justify-end gap-3">
+			<div class="pk-actions pk-actions--end mt-6">
 				@ui.Button(ui.B{Label: "Speichern", Attrs: ui.A{"wire:loading.attr": "disabled", "wire:target": "save"}})
 			</div>
 		}
@@ -78,7 +82,7 @@ templ general() {
 
 const (
 	twoColumns = "mt-3 grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2"
-	keyBox     = "rounded-lg border border-gray-200 bg-gray-50 p-2.5 dark:border-gray-600 dark:bg-gray-900/40"
+	keyBox     = "rounded-lg border border-line bg-panel-2 p-2.5"
 )
 
 // ownKey is the key ProxApps signs in to the containers with.
@@ -91,7 +95,7 @@ templ ownKey(p *settings) {
 				Neu erzeugen
 			}
 		</div>
-		<p class="mt-1 text-sm text-gray-500 dark:text-gray-400">PK95 ProxApps hinterlegt diesen öffentlichen Schlüssel in jedem neuen Container und richtet die App darüber per SSH ein.</p>
+		<p class="mt-1 text-sm text-muted">PK95 ProxApps hinterlegt diesen öffentlichen Schlüssel in jedem neuen Container und richtet die App darüber per SSH ein.</p>
 		if p.key != "" {
 			<div class={ "mt-3", keyBox }>
 				<div class="flex items-start gap-2">
@@ -100,45 +104,61 @@ templ ownKey(p *settings) {
 				</div>
 			</div>
 		} else {
-			<p role="alert" class="mt-1.5 text-xs text-red-600 dark:text-red-400">Der Schlüssel konnte nicht gelesen werden.</p>
+			<p role="alert" class="mt-1.5 text-xs text-red-text">Der Schlüssel konnte nicht gelesen werden.</p>
 		}
 	}
 }
 
-templ profileRow(n *profile) {
-	<tr wire:key={ fmt.Sprint("prof-", n.ID) } class={ tableRow, rowHover }>
-		<td class={ cell, dark }>
-			<a href={ templ.URL(profileURL(n.ID)) } class="hover:text-cerulean-600">{ n.Name }</a>
+templ profileRow(p *settings, n *profile) {
+	<tr wire:key={ fmt.Sprint("prof-", n.ID) }>
+		<td>
+			<a href={ templ.URL(p.to("profile-form", "id", n.ID)) } class="pk-break--any hover:text-blue-text">{ n.Name }</a>
 			if n.Default {
-				<span class="ml-1 inline-flex items-center rounded bg-cerulean-100 px-1.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-cerulean-800 dark:bg-cerulean-900 dark:text-cerulean-200">Standard</span>
+				<span class="pk-tag ml-1">Standard</span>
+			}
+			if n.Pattern != "" {
+				<div class="pk-alt-1280 mt-0.5 text-xs text-muted">VMID-Muster <span class="font-mono">{ n.Pattern }</span></div>
 			}
 		</td>
-		<td class={ monoCell }>{ n.CIDR }</td>
-		<td class={ monoCell }>
+		<td data-label="Netz" class="pk-mono">
+			<span class="pk-nowrap">{ n.CIDR }</span>
+			if n.Gateway != "" {
+				<div class="pk-alt-1280 mt-0.5 font-sans text-xs text-muted">Gateway <span class="pk-nowrap font-mono">{ n.Gateway }</span></div>
+			}
+			<div class="pk-alt-800 mt-0.5 font-sans text-xs text-muted">
+				if n.PoolStart != "" || n.PoolEnd != "" {
+					Pool <span class="pk-nowrap font-mono">{ cmp.Or(n.PoolStart, "…") }</span> – <span class="pk-nowrap font-mono">{ cmp.Or(n.PoolEnd, "…") }</span>
+				} else {
+					Pool: ganzes Netz
+				}
+				· Firewall { ui.When(n.Firewall, "an", "aus") }
+			</div>
+		</td>
+		<td data-label="Bridge / VLAN" class="pk-mono">
 			{ n.Bridge }
 			if n.VLAN != "" {
 				· { string(n.VLAN) }
 			}
 		</td>
-		<td class={ monoCell }>
+		<td data-label="Gateway" class="pk-col-1280 pk-mono pk-nowrap">
 			@orDash(n.Gateway)
 		</td>
-		<td class={ monoCell }>
+		<td data-label="IP-Pool" class="pk-col-800 pk-mono">
 			if n.PoolStart != "" || n.PoolEnd != "" {
 				{ cmp.Or(n.PoolStart, "…") } – { cmp.Or(n.PoolEnd, "…") }
 			} else {
 				<span class={ softText }>ganzes Netz</span>
 			}
 		</td>
-		<td class={ monoCell }>
+		<td data-label="VMID-Muster" class="pk-col-1280 pk-mono">
 			@orDash(n.Pattern)
 		</td>
-		<td class={ cell }>
+		<td data-label="Firewall" class="pk-col-800">
 			@sign(n.Firewall)
 		</td>
-		<td class={ cell }>
-			<div class="flex items-center justify-end gap-2">
-				@ui.IconButton(ui.IB{Title: "Bearbeiten", Icon: "pencil", Big: true, Href: profileURL(n.ID)})
+		<td class="pk-table__act">
+			<div class="flex justify-end">
+				@ui.IconButton(ui.IB{Title: "Bearbeiten", Icon: "pencil", Big: true, Href: p.to("profile-form", "id", n.ID)})
 				@ui.IconButton(ui.IB{Title: "Löschen", Icon: "trash", Tone: "red", Big: true, Attrs: ui.Ask(ui.Q{Title: "Netzwerkprofil „" + n.Name + "“ löschen?", Text: "Bereits ausgerollte Container sind nicht betroffen.", Button: "Löschen", OK: fmt.Sprintf("$wire.deleteProfile(%d)", n.ID)})})
 			</div>
 		</td>
@@ -156,18 +176,18 @@ templ orDash(v string) {
 // sign is a check or a cross instead of a word: in a list it is read faster.
 templ sign(on bool) {
 	{{ word := ui.When(on, "Aktiv", "Deaktiviert") }}
-	<span class="inline-flex align-middle" role="img" aria-label={ word } data-tip={ word }>
+	<span class="inline-flex align-middle" role="img" aria-label={ word } data-pk-tip={ word }>
 		if on {
-			@ui.Icon(ui.I{Name: "check", Stroke: "2.2", Class: "text-green-600 dark:text-green-400"})
+			@ui.Icon(ui.I{Name: "check", Stroke: "2.2", Class: "text-green-text"})
 		} else {
-			@ui.Icon(ui.I{Name: "x", Stroke: "2.2", Class: "text-gray-500 dark:text-gray-400"})
+			@ui.Icon(ui.I{Name: "x", Stroke: "2.2", Class: "text-muted"})
 		}
 	</span>
 }
 
 // ---- a network profile -------------------------------------------------------------------------
 templ profileView(p *profilePage) {
-	@formPage("save", "/settings", ui.When(p.ID != 0, "Netzwerkprofil bearbeiten", "Neues Netzwerkprofil"), profileFoot(p)) {
+	@formPage("save", p.Link("settings"), ui.When(p.ID != 0, "Netzwerkprofil bearbeiten", "Neues Netzwerkprofil"), profileFoot(p)) {
 		<div class="mt-4 grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
 			@ui.TextField(ui.T{Model: "form.name", ID: "p-name", Label: "Name", Required: true, Attrs: ui.A{"placeholder": "z. B. Server-VLAN", "autofocus": true}})
 			<div class="flex flex-col justify-end pb-1">
@@ -190,7 +210,7 @@ templ profileView(p *profilePage) {
 		<div class={ twoColumns }>
 			@ui.TextField(ui.T{Model: "form.pool_start", ID: "p-ps", Label: "IP-Pool von", Mono: true, Wait: "400ms", Attrs: ui.A{"placeholder": "192.0.2.50"}})
 			@mono("form.pool_end", "p-pe", "IP-Pool bis", "", "192.0.2.99", "", false)
-			<span class="mt-1 block text-xs text-gray-500 sm:col-span-2 dark:text-gray-400">Aus diesem Bereich schlägt PK95 ProxApps die nächste freie Adresse vor (belegt sind alle Adressen aus Gast-Konfigurationen des Clusters). Leer = ganzes Netz ohne Gateway.</span>
+			<span class="-mt-1 block text-xs text-muted sm:col-span-2">Aus diesem Bereich schlägt PK95 ProxApps die nächste freie Adresse vor (belegt sind alle Adressen aus Gast-Konfigurationen des Clusters). Leer = ganzes Netz ohne Gateway.</span>
 			@ui.TextField(ui.T{Model: "form.vmid_pattern", ID: "p-pattern", Label: "VMID-Muster", Class: "sm:col-span-2", Mono: true, Wait: "300ms", Below: patternExample(p.preview), Attrs: ui.A{"placeholder": "{vlan}{o4:03}"},
 				Help: "{vlan}{o4:03} → 192.0.2.89 in VLAN 250 = 250089. Platzhalter: {vlan}, {o1}…{o4}, {o4:03} (mit führenden Nullen), Ziffern."})
 		</div>
@@ -199,11 +219,11 @@ templ profileView(p *profilePage) {
 
 templ patternExample(text string) {
 	if text != "" {
-		<span class="mt-1 inline-flex w-fit items-center gap-1.5 rounded bg-cerulean-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-cerulean-800 dark:bg-cerulean-900 dark:text-cerulean-200">Beispiel: { text }</span>
+		<span class="pk-tag mt-1 w-fit max-w-full whitespace-normal pk-break--any pk-mono">Beispiel: { text }</span>
 	}
 }
 
 templ profileFoot(p *profilePage) {
-	@ui.LinkButton("/settings", ui.B{Color: "gray", Label: "Abbrechen"})
+	@ui.LinkButton(p.Link("settings"), ui.B{Color: "gray", Label: "Abbrechen"})
 	@ui.Button(ui.B{Label: ui.When(p.ID != 0, "Speichern", "Anlegen"), Attrs: ui.A{"wire:loading.attr": "disabled", "wire:target": "save"}})
 }

@@ -17,6 +17,7 @@ type start struct {
 	connections []connection
 	recent      []deployment
 	apps        []product
+	shelfErrors []string // files of the catalog that could not be read
 }
 
 // shelf is the catalog as the app gives it.
@@ -51,6 +52,10 @@ func (p *start) Render(c *live.Ctx) (templ.Component, error) {
 		return nil, err
 	}
 	p.counts, p.profiles, p.apps, p.recent = summary.Deployments, summary.Profiles, apps.Apps, newest.List.Items
+	p.shelfErrors = nil
+	for _, e := range apps.Errors {
+		p.shelfErrors = append(p.shelfErrors, e.File)
+	}
 	return startView(c, p), nil
 }
 

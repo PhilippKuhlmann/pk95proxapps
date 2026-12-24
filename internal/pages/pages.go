@@ -59,6 +59,38 @@ func deployURL(app string) string   { return "/apps/" + url.PathEscape(app) }
 func connectionURL(id int64) string { return fmt.Sprintf("/connections/%d/edit", id) }
 func profileURL(id int64) string    { return fmt.Sprintf("/settings/profiles/%d/edit", id) }
 
+// App is the id of PK95 ProxApps, for its logo in the head of the pages.
+const App = "proxapps"
+
+// Link is the address of a page by the name PK95 Core gives it: Core shows the same pages, and its templates name
+// them so.
+func (h *Host) Link(page string) string {
+	switch page {
+	case "":
+		return "/"
+	case "connection-form":
+		return "/connections/new"
+	case "profile-form":
+		return "/settings/profiles/new"
+	}
+	return "/" + page
+}
+
+// to is the address of a page about one thing: to("deployment", "id", 12).
+func (h *Host) to(page, key string, value any) string {
+	switch v := fmt.Sprint(value); page {
+	case "deployment":
+		return "/deployments/" + url.PathEscape(v)
+	case "deploy":
+		return deployURL(v)
+	case "connection-form":
+		return "/connections/" + url.PathEscape(v) + "/edit"
+	case "profile-form":
+		return "/settings/profiles/" + url.PathEscape(v) + "/edit"
+	}
+	return h.Link(page) + "?" + url.Values{key: {fmt.Sprint(value)}}.Encode()
+}
+
 // ---- what ProxApps tells -----------------------------------------------------------------------
 
 // text is a value that may be a text, a number or yes and no: an option or a setting of an app.

@@ -11,7 +11,7 @@ templ deploymentsView(p *deployments) {
 			wire:poll.5s
 		}
 	>
-		@ui.Header(ui.H{Title: "Deployments", Sub: howMany(p), Actions: deploymentActions(p)})
+		@ui.Header(p.Env, ui.H{Title: "Deployments", Logo: App, Sub: howMany(p), Actions: deploymentActions(p)})
 		@ui.Loading("status", "", false, ui.A{"wire:key": "list"}) {
 			if p.Status == "" {
 				@overview(p)
@@ -39,19 +39,19 @@ templ deploymentActions(p *deployments) {
 			<option value={ o[0] }>{ o[1] }</option>
 		}
 	}
-	@rollOut("/apps", "App ausrollen")
+	@rollOut(p.Link("apps"), "App ausrollen")
 }
 
-const section = "mx-3 mt-5 flex items-baseline gap-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400"
+const section = "mx-3 mt-5 flex items-baseline gap-2 text-xs font-semibold uppercase tracking-wide text-muted"
 
 templ overview(p *deployments) {
 	if len(p.live)+len(p.running)+len(p.list.Items) == 0 {
 		@ui.Empty("Noch nichts ausgerollt.") {
-			@ui.LinkButton("/apps", ui.B{Label: "Zum App-Katalog"})
+			@ui.LinkButton(p.Link("apps"), ui.B{Label: "Zum App-Katalog"})
 		}
 	}
 	if len(p.running) > 0 {
-		<div class={ section }><span class="h-2 w-2 animate-pulse rounded-full bg-cerulean-500"></span>Läuft gerade</div>
+		<div class={ section }><span class="h-2 w-2 animate-pulse rounded-full bg-blue"></span>Läuft gerade</div>
 		<div class="m-3 grid grid-cols-1 gap-3 lg:grid-cols-2">
 			for _, d := range p.running {
 				@inProgress(p, &d)
@@ -59,15 +59,15 @@ templ overview(p *deployments) {
 		</div>
 	}
 	if len(p.live) > 0 {
-		<div class={ section }><span class="h-2 w-2 rounded-full bg-green-500"></span>Aktive Apps <span class="font-normal normal-case tracking-normal">({ fmt.Sprint(len(p.live)) })</span></div>
+		<div class={ section }><span class="h-2 w-2 rounded-full bg-green"></span>Aktive Apps <span class="font-normal normal-case tracking-normal">({ fmt.Sprint(len(p.live)) })</span></div>
 		<div class="m-3 grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
 			for _, d := range p.live {
-				@liveApp(&d)
+				@liveApp(p, &d)
 			}
 		</div>
 	} else if len(p.running)+len(p.list.Items) > 0 {
 		<div class={ section }>Aktive Apps</div>
-		<p class="mx-3 mt-2 text-sm text-gray-500 dark:text-gray-400">Gerade läuft keine ausgerollte App.</p>
+		<p class="mx-3 mt-2 text-sm text-muted">Gerade läuft keine ausgerollte App.</p>
 	}
 	if len(p.list.Items) > 0 {
 		<div class={ section }>Verlauf <span class="font-normal normal-case tracking-normal">(fehlgeschlagen, abgebrochen, entfernt)</span></div>
@@ -77,94 +77,109 @@ templ overview(p *deployments) {
 
 templ inProgress(p *deployments, d *deployment) {
 	{{ label, at, of, percent := p.progress(d) }}
-	<a href={ templ.URL(deploymentURL(d.ID)) } wire:key={ fmt.Sprint("run-", d.ID) } class="block rounded-xl border border-cerulean-300 bg-cerulean-50/60 p-4 shadow-xs transition hover:border-cerulean-500 dark:border-cerulean-800 dark:bg-cerulean-900/20">
+	<a href={ templ.URL(p.to("deployment", "id", d.ID)) } wire:key={ fmt.Sprint("run-", d.ID) } class="block rounded-xl border border-blue-line bg-blue-soft p-4 shadow-xs transition hover:border-blue">
 		<div class="flex items-start gap-3">
 			@appIcon(d.AppID, d.HasIcon, "h-10 w-10")
 			<div class="min-w-0 flex-1">
 				<div class="flex items-center justify-between gap-2">
-					<span class="truncate font-medium text-gray-900 dark:text-gray-100">{ d.AppName } <span class="font-mono text-sm text-gray-500">· { d.Hostname }</span></span>
-					@ui.Pill(d.Status, "shrink-0")
+					<span class="min-w-0 pk-break--any font-medium text-ink">{ d.AppName } <span class="font-mono text-sm text-muted">· { d.Hostname }</span></span>
+					@ui.Pill(jobState(d.Status), "shrink-0")
 				</div>
-				<div class="mt-1 text-sm text-cerulean-800 dark:text-cerulean-200">
+				<div class="mt-1 text-sm text-blue-text">
 					{ label }
 					if of > 0 {
-						<span class="text-xs text-gray-500">(Schritt { fmt.Sprint(at) } von { fmt.Sprint(of) })</span>
+						<span class="text-xs text-muted">(Schritt { fmt.Sprint(at) } von { fmt.Sprint(of) })</span>
 					}
 				</div>
-				<div class="mt-2 h-1.5 rounded-full bg-cerulean-100 dark:bg-cerulean-950">
-					<div class="h-1.5 rounded-full bg-cerulean-500 transition-all" style={ fmt.Sprintf("width: %d%%", percent) }></div>
+				<div class="mt-2 h-1.5 rounded-full bg-blue-bg">
+					<div class="h-1.5 rounded-full bg-blue transition-all" style={ fmt.Sprintf("width: %d%%", percent) }></div>
 				</div>
-				<div class="mt-1.5 text-xs text-gray-500"><span class="font-mono">CT { fmt.Sprint(d.VMID) }</span> · { d.Node } · gestartet { when(d.Created) }</div>
+				<div class="mt-1.5 text-xs text-muted"><span class="font-mono">CT { fmt.Sprint(d.VMID) }</span> · { d.Node } · gestartet { when(d.Created) }</div>
 			</div>
 		</div>
 	</a>
 }
 
 // open makes a whole card or row a link; what is clicked inside it keeps its own.
-func open(d *deployment) string {
-	return "if (!event.target.closest('a')) window.location=" + ui.JS(deploymentURL(d.ID))
+func (p *Host) open(d *deployment) string {
+	return "if (!event.target.closest('a')) window.location=" + ui.JS(p.to("deployment", "id", d.ID))
 }
 
-templ liveApp(d *deployment) {
-	<div wire:key={ fmt.Sprint("live-", d.ID) } x-on:click={ open(d) } class="cursor-pointer rounded-xl border border-gray-200 bg-white p-4 shadow-xs transition hover:border-cerulean-400 dark:border-gray-700 dark:bg-gray-800 dark:hover:border-cerulean-600">
+templ liveApp(p *deployments, d *deployment) {
+	<div wire:key={ fmt.Sprint("live-", d.ID) } x-on:click={ p.open(d) } class="cursor-pointer rounded-xl border border-line bg-panel p-4 shadow-xs transition hover:border-blue">
 		<div class="flex items-start gap-3">
 			@appIcon(d.AppID, d.HasIcon, "h-12 w-12")
 			<div class="min-w-0 flex-1">
 				<div class="flex items-center justify-between gap-2">
-					<a href={ templ.URL(deploymentURL(d.ID)) } class="truncate font-medium text-gray-900 hover:text-cerulean-600 dark:text-gray-100">{ d.AppName }</a>
-					<span class="flex shrink-0 items-center gap-1.5 text-xs text-green-700 dark:text-green-300"><span class="h-2 w-2 rounded-full bg-green-500"></span>Aktiv</span>
+					<a href={ templ.URL(p.to("deployment", "id", d.ID)) } class="truncate font-medium text-ink hover:text-blue-text">{ d.AppName }</a>
+					<span class="flex shrink-0 items-center gap-1.5 text-xs text-green-text"><span class="h-2 w-2 rounded-full bg-green"></span>Aktiv</span>
 				</div>
-				<div class="truncate font-mono text-sm text-gray-500 dark:text-gray-400">{ d.Hostname }</div>
+				<div class="pk-break--any font-mono text-sm text-muted">{ d.Hostname }</div>
 			</div>
 		</div>
-		<div class="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-gray-100 pt-2 text-xs text-gray-500 dark:border-gray-700 dark:text-gray-400">
-			<span class="font-mono">{ ui.When(d.address() == "", "—", d.address()) }</span>
+		<div class="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-line-soft pt-2 text-xs text-muted">
+			<span class="pk-nowrap font-mono">{ ui.When(d.address() == "", "—", d.address()) }</span>
 			<span class="font-mono">CT { fmt.Sprint(d.VMID) }</span>
-			<span>
+			<span class="min-w-0 pk-break--any">
 				{ d.Node }
 				if d.Connection != nil {
 					· { d.Connection.Name }
 				}
 			</span>
-			<span>seit { when(d.ended()) }</span>
+			<span class="pk-nowrap">seit { when(d.ended()) }</span>
 		</div>
 	</div>
 }
 
 templ deploymentTable(p *deployments) {
 	<div class="m-3">
-		<div class={ tableBox }>
-			<table class={ table }>
-				<thead class={ tableHead }>
+		<div class="pk-panel pk-panel--flush">
+			<table class="pk-table pk-table--stack">
+				<thead>
 					<tr>
-						@columns("Status", "App", "Hostname", "VMID", "IP", "Node", "Verbindung", "Erstellt")
+						@columns("Hostname", "Status")
+						<th scope="col" class="pk-table__num">VMID</th>
+						<th scope="col">IP</th>
+						<th scope="col" class="pk-col-1280">Node</th>
+						<th scope="col" class="pk-col-1280">Verbindung</th>
+						<th scope="col" class="pk-col-800">Erstellt</th>
 					</tr>
 				</thead>
 				<tbody>
 					for _, d := range p.list.Items {
-						<tr wire:key={ fmt.Sprint("dep-", d.ID) } x-on:click={ open(&d) } class={ "cursor-pointer", tableRow, rowHover, templ.KV("opacity-60", d.Status == "removed") }>
-							<td class={ cell }>
-								@ui.Pill(d.Status, "")
+						<tr wire:key={ fmt.Sprint("dep-", d.ID) } x-on:click={ p.open(&d) } class={ "cursor-pointer", templ.KV("pk-table__off", d.Status == "removed") }>
+							<td>
+								<a href={ templ.URL(p.to("deployment", "id", d.ID)) } class="pk-break--any text-blue-text hover:text-blue-text">{ d.Hostname }</a>
+								<div class="text-xs text-muted">{ d.AppName }</div>
+								// what gives way below 1280 or 800 px stands here
+								<div class="pk-alt-1280 pk-break--any text-xs text-muted">
+									{ d.Node }
+									if d.Connection != nil {
+										· { d.Connection.Name }
+									}
+								</div>
+								<div class="pk-alt-800 pk-nowrap text-xs text-muted">{ when(d.Created) }</div>
 							</td>
-							<td class={ cell, dark }>{ d.AppName }</td>
-							<td class={ cell }><a href={ templ.URL(deploymentURL(d.ID)) } class="text-cerulean-500 hover:text-cerulean-600">{ d.Hostname }</a></td>
-							<td class={ monoCell }>{ fmt.Sprint(d.VMID) }</td>
-							<td class={ monoCell }>
+							<td data-label="Status">
+								@ui.Pill(jobState(d.Status), "")
+							</td>
+							<td data-label="VMID" class="pk-mono pk-table__num">{ fmt.Sprint(d.VMID) }</td>
+							<td data-label="IP" class="pk-mono pk-nowrap">
 								if d.IP != "" {
 									{ d.IP }
 								} else {
 									<span class={ softText }>{ ui.When(d.address() == "", "—", d.address()) }</span>
 								}
 							</td>
-							<td class={ cell, dark }>{ d.Node }</td>
-							<td class={ cell }>
+							<td data-label="Node" class="pk-col-1280">{ d.Node }</td>
+							<td data-label="Verbindung" class="pk-col-1280 pk-break--any">
 								if d.Connection != nil {
 									{ d.Connection.Name }
 								} else {
 									@ui.Dash()
 								}
 							</td>
-							<td class={ monoCell }>{ when(d.Created) }</td>
+							<td data-label="Erstellt" class="pk-col-800 pk-mono pk-nowrap">{ when(d.Created) }</td>
 						</tr>
 					}
 				</tbody>
@@ -172,7 +187,7 @@ templ deploymentTable(p *deployments) {
 		</div>
 	</div>
 	if p.list.Pages > 1 {
-		<div class="flex items-center justify-between px-3 pb-3 text-sm text-gray-600 dark:text-gray-300">
+		<div class="flex items-center justify-between px-3 pb-3 text-sm text-ink-2">
 			<span>Seite { fmt.Sprint(p.list.Page) } von { fmt.Sprint(p.list.Pages) } · { fmt.Sprint(p.list.Total) } Deployments</span>
 			<span class="flex gap-2">
 				@ui.Button(ui.B{Type: "button", Color: "gray", Size: "sm", Label: "Zurück", Attrs: ui.A{"wire:click": fmt.Sprintf("goToPage(%d)", p.list.Page-1), "disabled": p.list.Page <= 1}})
