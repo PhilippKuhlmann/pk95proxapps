@@ -175,7 +175,7 @@ func (p Page) title() string {
 	if p.Title == "" {
 		return "PK95 ProxApps"
 	}
-	return p.Title + " · PK95 ProxApps"
+	return "PK95 ProxApps - " + p.Title
 }
 
 func initials(name string) string {
