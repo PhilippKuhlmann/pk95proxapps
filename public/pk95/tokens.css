@@ -18,6 +18,7 @@
 
   /* text: farbige Schrift auf Karte oder Seite. bg + ink: Badge. soft + line: Hinweis. */
   --pk-red-text: light-dark(#b91c1c, #f87171);
+  --pk-red-control: light-dark(#b91c1c, #fca5a5); /* rote Schrift auf Knöpfen und Menüzeilen: im Dunkeln liegt sie auf Grau */
   --pk-red-bg: light-dark(#fee2e2, #7f1d1d);
   --pk-red-ink: light-dark(#991b1b, #fecaca);
   --pk-red-soft: light-dark(#fef2f2, #3a2029);
