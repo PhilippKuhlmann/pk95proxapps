@@ -119,6 +119,18 @@ a.pk-tile:hover, button.pk-tile:hover { border-color: var(--pk-blue); }
 /* Kachel als Filter: ein Klick zeigt nur diese Einträge, noch einer alle */
 button.pk-tile { width: 100%; font: inherit; text-align: left; cursor: pointer; }
 button.pk-tile[aria-pressed="true"] { border-color: var(--pk-blue); background: var(--pk-blue-bg); }
+/* mit farbiger Kante: der Zustand der Zahl, dazu dasselbe in Worten in der letzten Zeile */
+.pk .pk-tile--green { --pk-edge: var(--pk-green); }
+.pk .pk-tile--yellow { --pk-edge: var(--pk-yellow); }
+.pk .pk-tile--red { --pk-edge: var(--pk-red); }
+.pk .pk-tile--blue { --pk-edge: var(--pk-blue); }
+.pk .pk-tile:is(.pk-tile--green, .pk-tile--yellow, .pk-tile--red, .pk-tile--blue) { border-left: 4px solid var(--pk-edge); }
+.pk-tile > span:last-child { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
+/* Raster dazu: zwei, drei oder sechs je Reihe, bei vier Kacheln zwei oder vier */
+.pk-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--pk-space-3); min-width: 0; }
+@media (min-width: 641px) { .pk-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } .pk-tiles:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .pk-tiles:has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 1400px) { .pk-tiles:has(> :nth-child(6)) { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 .pk-tile :is(b, small) { min-width: 0; overflow-wrap: anywhere; }
 .pk-tile__icon { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: var(--pk-radius-badge); background: var(--pk-gray-bg); color: var(--pk-gray-ink); }
 .pk-tile__icon .pk-icon { width: 18px; height: 18px; }
@@ -187,6 +199,67 @@ button.pk-stat:not(:disabled) { cursor: pointer; }
   .pk .pk-outlook__card small:first-child { flex: none; color: var(--pk-ink); font-size: var(--pk-text); }
   .pk-outlook__card small:last-child { display: none; }
 }
+
+/* Zustandskasten: das Erste auf einer Übersicht. Eine Überschrift sagt, wie es steht, darunter alle offenen Punkte, Probleme zuerst.
+   Rechts bis zu drei Angaben, auf dem Handy darunter. */
+.pk .pk-health { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pk-space-4) var(--pk-space-6); border-left: 4px solid var(--pk-green); }
+.pk .pk-health--yellow { border-left-color: var(--pk-yellow); }
+.pk .pk-health--red { border-left-color: var(--pk-red); }
+.pk-health__main { display: flex; flex: 1 1 380px; align-items: flex-start; gap: var(--pk-space-4); min-width: 0; }
+.pk-health__main > div { flex: 1; min-width: 0; }
+.pk-health .pk-tile__icon, .pk-answers .pk-tile__icon { width: 40px; height: 40px; }
+.pk-health .pk-tile__icon .pk-icon, .pk-answers .pk-tile__icon .pk-icon { width: 22px; height: 22px; }
+.pk-health h2 { font-size: 20px; font-weight: 600; line-height: 1.3; }
+.pk-health ul { display: grid; justify-items: start; margin: 6px 0 0 -8px; padding: 0; list-style: none; }
+.pk .pk-health li a { display: flex; align-items: center; gap: 10px; padding: 5px 8px; border-radius: var(--pk-radius); color: var(--pk-ink); font-weight: 400; text-decoration: none; overflow-wrap: anywhere; }
+.pk .pk-health li a:hover { background: var(--pk-hover); }
+.pk-health li .pk-state { gap: 0; }
+.pk-health li .pk-icon { flex: none; width: 14px; height: 14px; color: var(--pk-muted); }
+.pk-health dl { display: flex; margin: 0; }
+.pk-health dl > div { padding: 2px 20px; border-left: 1px solid var(--pk-line); }
+.pk-health dl > div:last-child { padding-right: 0; }
+.pk-health :is(dt, dd) { margin: 0; color: var(--pk-muted); font-size: var(--pk-text-small); white-space: nowrap; }
+.pk-health dt + dd { color: var(--pk-ink); font-size: var(--pk-text-field); font-weight: 600; }
+@media (max-width: 640px) {
+  .pk-health__main { flex-basis: 100%; gap: 12px; }
+  .pk-health dl { flex: 1 1 100%; flex-direction: column; }
+  .pk-health dl > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; padding: 8px 0; border-left: 0; border-top: 1px solid var(--pk-line); }
+  .pk-health dt { grid-row: span 2; align-self: center; white-space: normal; }
+  .pk-health dd { text-align: right; }
+}
+
+/* Zustandszeilen: je Sache ein ganzer Satz, der die Frage beantwortet, darüber ihr Name, darunter was zu beachten ist, rechts eine Angabe */
+.pk-answers { display: grid; margin: 0; padding: 0; list-style: none; }
+.pk-answers > li + li { border-top: 1px solid var(--pk-line-soft); }
+.pk .pk-answers > li > :is(a, div) { display: flex; align-items: center; gap: var(--pk-space-4); padding: 14px 16px; color: var(--pk-ink); font-weight: 400; text-decoration: none; }
+.pk .pk-answers > li > a:hover { background: var(--pk-panel-2); }
+.pk-answers__text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pk-answers__side { flex: none; text-align: right; white-space: nowrap; }
+.pk-answers :is(b, small) { display: block; }
+.pk-answers b { font-size: var(--pk-text-field); font-weight: 600; line-height: 1.35; }
+.pk-answers small { color: var(--pk-muted); font-size: var(--pk-text-small); }
+@media (max-width: 640px) {
+  .pk .pk-answers > li > :is(a, div) { flex-wrap: wrap; align-items: flex-start; gap: 8px 12px; }
+  .pk-answers__text { flex-basis: calc(100% - 52px); }
+  .pk-answers__side { display: flex; align-items: baseline; gap: 6px; padding-left: 52px; }
+  .pk-answers__side b { font-size: var(--pk-text); }
+}
+
+/* Gerätekarten: je Gerät eine Karte mit Zustand, einer Angabe, Balken und beschrifteten Knöpfen */
+.pk-devices { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: var(--pk-space-3); min-width: 0; }
+.pk-device { --pk-edge: var(--pk-line); display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 12px 14px; border: 1px solid var(--pk-line); border-left: 4px solid var(--pk-edge); border-radius: var(--pk-radius); background: var(--pk-panel); }
+.pk-device--green { --pk-edge: var(--pk-green); }
+.pk-device--yellow { --pk-edge: var(--pk-yellow); }
+.pk-device--red { --pk-edge: var(--pk-red); }
+.pk-device--blue { --pk-edge: var(--pk-blue); }
+.pk-device__top { display: flex; align-items: flex-start; gap: 10px; }
+.pk-device__top > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pk-device__top > .pk-iconbtn { flex: none; margin: -4px -6px 0 0; }
+.pk-device h3 { margin-bottom: 4px; font-weight: 600; }
+.pk-device p small { display: block; overflow-wrap: anywhere; color: var(--pk-muted); font-size: var(--pk-text-small); }
+.pk .pk-device p .pk-device__warn { color: var(--pk-yellow-text); }
+.pk .pk-device p .pk-device__bad { color: var(--pk-red-text); }
+.pk-device > .pk-actions { margin-top: auto; }
 
 /* Programmkarten: viele Dinge in Gruppen, ein Klick filtert die Liste darunter. Der Punkt sagt, ob etwas zu tun ist, die Zahl wie oft.
    Das Skript schreibt die Gruppe über ihre erste Karte und wiederholt sie, wenn sie umbricht. Auf dem Handy ein Streifen zum Wischen. */
@@ -472,6 +545,7 @@ textarea.pk-input { display: block; min-height: 84px; max-height: 50dvh; resize:
 .pk-combo__none { padding: 10px 12px; color: var(--pk-muted); }
 /* Datum und Uhrzeit: pk95-ui.js baut sie aus <input type="date"> und <input type="time"> */
 .pk-date, .pk-number { position: relative; min-width: 0; }
+.pk .pk-date > .pk-input, .pk .pk-number > input { width: 100%; } /* die Breite gibt die Hülle vor */
 .pk .pk-date > .pk-input { padding-right: 44px; font-variant-numeric: tabular-nums; }
 .pk-date > .pk-iconbtn { position: absolute; top: 5px; right: 5px; }
 .pk-date > .pk-iconbtn .pk-icon { width: 18px; height: 18px; }
@@ -542,7 +616,10 @@ textarea.pk-input { display: block; min-height: 84px; max-height: 50dvh; resize:
 .pk-switch:disabled { opacity: .5; cursor: default; }
 .pk-setting { display: flex; align-items: center; justify-content: space-between; gap: var(--pk-space-5); padding: var(--pk-space-3) 0; border-top: 1px solid var(--pk-line-soft); }
 .pk-setting:first-of-type { border-top: 0; }
-.pk-setting small { display: block; color: var(--pk-muted); font-size: var(--pk-text-small); }
+.pk-setting small { display: block; max-width: 80ch; color: var(--pk-muted); font-size: var(--pk-text-small); }
+.pk-setting > :is(.pk-date, .pk-number) { flex: none; width: 160px; }
+/* über die volle Breite: unter der Maus sieht man, welcher Schalter zu welchem Text gehört */
+@media (hover: hover) { .pk-setting:hover { background: var(--pk-panel-2); box-shadow: -8px 0 0 var(--pk-panel-2), 8px 0 0 var(--pk-panel-2); } }
 /* Reihenfolge: Liste, deren Zeilen mit zwei Knöpfen nach oben und unten rücken */
 .pk-order { list-style: none; margin: 0; padding: 0; border: 1px solid var(--pk-line); border-radius: var(--pk-radius); }
 .pk-order > li { display: flex; align-items: center; justify-content: space-between; gap: var(--pk-space-3); padding: var(--pk-space-2) var(--pk-space-3); }
