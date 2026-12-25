@@ -3,6 +3,7 @@ package pages
 import (
 	"cmp"
 	"fmt"
+	"pk95proxapps/internal/format"
 	"pk95proxapps/internal/ui"
 )
 
@@ -87,58 +88,81 @@ type step struct {
 	State string `json:"state"`
 }
 
-// steps shows how far something is.
-templ steps(list []step, class, label string) {
-	<ol class={ "grid grid-cols-2 gap-2", class } aria-label={ label }>
-		for i, s := range list {
-			<li
-				class={ "flex items-center gap-2 rounded-lg border px-2.5 py-2 text-sm shadow-xs", stepBox(s.State) }
-				if s.State == "active" {
-					aria-current="step"
-				}
-				data-step={ s.Key }
-				data-state={ s.State }
-			>
-				<span class={ "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold", stepMark(s.State) }>
-					switch s.State {
-						case "done":
-							@ui.Icon(ui.I{Name: "check", Class: "h-3.5 w-3.5", Stroke: "2.6"})
-						case "active":
-							<svg class="h-3.5 w-3.5 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".3" stroke-width="3"></circle><path d="M21 12a9 9 0 00-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"></path></svg>
-						case "error":
-							@ui.Icon(ui.I{Name: "x", Class: "h-3.5 w-3.5", Stroke: "2.6"})
-						default:
-							{ fmt.Sprint(i + 1) }
+// steps shows how far something is: the step it is at in one line, all of them behind a click. took is the time beside it.
+templ steps(list []step, label, took string) {
+	{{ now := progress(list) }}
+	<details class={ "pk-steps m-3", templ.KV("pk-steps--red", now.state == "error") } data-keep-open={ label }>
+		<summary>
+			switch now.state {
+				case "done":
+					@ui.Icon(ui.I{Name: "check", Class: "h-4 w-4", Stroke: "2.2"})
+				case "error":
+					@ui.Icon(ui.I{Name: "x", Class: "h-4 w-4", Stroke: "2.2"})
+			}
+			<b>{ now.text }</b>
+			if took != "" {
+				<span>{ took }</span>
+			}
+			<span class="pk-steps__more"></span>
+			if now.state != "done" {
+				<span class="pk-steps__bar" aria-hidden="true">
+					for _, s := range list {
+						<i class={ s.State }></i>
 					}
 				</span>
-				<span class="min-w-0 break-words leading-tight hyphens-auto">{ s.Label }</span>
-			</li>
+			}
+		</summary>
+		<ol aria-label={ label }>
+			for _, s := range list {
+				<li
+					class={ s.State }
+					if s.State == "active" {
+						aria-current="step"
+					}
+					data-step={ s.Key }
+					data-state={ s.State }
+				>{ s.Label }</li>
+			}
+		</ol>
+	</details>
+}
+
+type progressNow struct{ state, text string }
+
+// progress says in one line where the steps are.
+func progress(list []step) progressNow {
+	done := 0
+	for i, s := range list {
+		switch s.State {
+		case "error":
+			return progressNow{"error", fmt.Sprintf("Schritt %d von %d fehlgeschlagen: %s", i+1, len(list), s.Label)}
+		case "active":
+			return progressNow{"active", fmt.Sprintf("Schritt %d von %d: %s", i+1, len(list), s.Label)}
+		case "done":
+			done++
 		}
-	</ol>
+	}
+	switch done {
+	case 0:
+		return progressNow{"", "Noch kein Schritt gestartet"}
+	case len(list):
+		return progressNow{"done", ui.When(done == 1, "Der Schritt ist fertig", fmt.Sprintf("Alle %d Schritte fertig", done))}
+	}
+	return progressNow{"", fmt.Sprintf("%d von %d Schritten fertig", done, len(list))}
 }
 
-func stepBox(state string) string {
-	switch state {
-	case "done":
-		return "border-line bg-panel text-ink-2"
-	case "active":
-		return "border-blue bg-blue-soft text-blue-ink ring-1 ring-blue"
-	case "error":
-		return "border-red-line bg-red-soft text-red-ink"
+// took is how long the deployment has been running, or how long it took.
+func (p *single) took() string {
+	d := &p.d
+	switch {
+	case d.Created == 0:
+		return ""
+	case d.Active:
+		return "seit " + format.Span(format.Millis(d.Created), p.Now())
+	case d.Finished == 0:
+		return ""
 	}
-	return "border-line bg-panel text-faint"
-}
-
-func stepMark(state string) string {
-	switch state {
-	case "done":
-		return "bg-green-bg text-green-ink"
-	case "active":
-		return "bg-blue text-white"
-	case "error":
-		return "bg-red text-white"
-	}
-	return "bg-gray-bg text-faint"
+	return ui.When(d.Status == "failed" || d.Status == "cancelled", "nach ", "in ") + format.Span(format.Millis(d.Created), format.Millis(d.Finished))
 }
 
 var runTones = map[string]string{"queued": "gray", "running": "blue", "success": "green", "failed": "red", "rolled_back": "yellow", "cancelled": "yellow"}
