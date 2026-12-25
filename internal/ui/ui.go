@@ -134,8 +134,8 @@ var buttonSizes = map[string]string{
 	"blatt": "pk-btn--wide",          // below the form of a guest page
 }
 
-// Blue is the main action of an area, "gray" every other one, "red" deletes for good.
-var buttonColors = map[string]string{"": "", "gray": "pk-btn--plain", "red": "pk-btn--red"}
+// Blue is the main action of an area, "gray" every other one, "red" deletes: white with red words, the solid red is for the button of the question.
+var buttonColors = map[string]string{"": "", "gray": "pk-btn--plain", "red": "pk-btn--delete"}
 
 func (b B) class() string {
 	return cls("pk-btn", buttonColors[b.Color], buttonSizes[b.Size], b.Class)

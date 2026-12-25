@@ -85,6 +85,10 @@ function carry(el, toEl) {
         if (data !== source) charts.set(chart, data);
     });
 
+    // what the user folded out stays so
+    for (const open of el.querySelectorAll('details[data-keep-open][open]')) {
+        toEl.querySelector(`details[data-keep-open="${CSS.escape(open.dataset.keepOpen)}"]`)?.setAttribute('open', '');
+    }
     // a group of the menu that is folded out stays so
     for (const group of el.querySelectorAll('details[data-pk-remember][open]')) {
         toEl.querySelector(`details[data-pk-remember="${CSS.escape(group.dataset.pkRemember)}"]`)?.setAttribute('open', '');

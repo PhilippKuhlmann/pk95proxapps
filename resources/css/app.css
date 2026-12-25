@@ -37,6 +37,12 @@
   --color-console: var(--pk-brand-dark);
   --color-console-ink: #d9edff;
   --color-console-line: #1b4176;
+  --color-console-ink-2: #e5e7eb;
+  --color-console-muted: #9ca3af;
+  --color-console-blue-text: #59b0ff;
+  --color-console-red-text: #f87171;
+  --color-console-green-text: #4ade80;
+  --color-console-yellow-text: #fbbf24;
   --color-scrim: rgb(17 24 39 / .6);
 
   --color-blue: var(--pk-blue);
@@ -94,6 +100,12 @@
 
 /* Deployment log console */
 .log-console { font-variant-ligatures: none; tab-size: 4; }
+/* A console is dark in both modes, so its text takes the tones of the dark mode in both. */
+.bg-console {
+  --pk-ink-2: var(--color-console-ink-2); --pk-muted: var(--color-console-muted); --pk-faint: var(--color-console-muted);
+  --pk-blue-text: var(--color-console-blue-text); --pk-red-text: var(--color-console-red-text);
+  --pk-green-text: var(--color-console-green-text); --pk-yellow-text: var(--color-console-yellow-text);
+}
 
 /* Loading skeletons (internal/ui/skeleton.templ): invisible for the first 150 ms, so a fast page never flashes
    it. In a layer, so utilities still win. */

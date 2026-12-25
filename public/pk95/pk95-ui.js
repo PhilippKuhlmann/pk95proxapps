@@ -116,19 +116,28 @@
     if (!table) return;
     var words = input.value.trim().toLowerCase();
     var shown = 0;
-    Array.from(table.tBodies[0].rows).forEach(function (row) {
-      row.hidden = words !== '' && !row.textContent.toLowerCase().includes(words);
-      if (!row.hidden) shown++;
+    Array.from(table.tBodies).forEach(function (body) {
+      var hits = 0, head = body.querySelector('.pk-table__group');
+      Array.from(body.rows).forEach(function (row) {
+        if (row === head) return;
+        row.hidden = words !== '' && !row.textContent.toLowerCase().includes(words);
+        if (!row.hidden) hits++;
+      });
+      if (head) head.hidden = !hits; // eine Überschrift ohne Treffer geht mit
+      shown += hits;
     });
     table.dispatchEvent(new CustomEvent('pk-filtered', { bubbles: true, detail: { shown: shown } }));
   }
   function sortTable(table, index, direction) {
-    var up = direction === 'ascending', body = table.tBodies[0];
+    var up = direction === 'ascending';
     function value(row) { var cell = row.cells[index]; return cell ? cell.dataset.value || cell.textContent.trim() : ''; }
     Array.from(table.tHead.rows[0].cells).forEach(function (cell, i) { if (i === index) cell.setAttribute('aria-sort', direction); else cell.removeAttribute('aria-sort'); });
-    Array.from(body.rows).sort(function (a, b) {
-      return (up ? 1 : -1) * value(a).localeCompare(value(b), 'de', { numeric: true });
-    }).forEach(function (row) { body.append(row); });
+    // Mit Gruppen sortiert jede für sich, ihre Überschrift bleibt oben
+    Array.from(table.tBodies).forEach(function (body) {
+      Array.from(body.rows).filter(function (row) { return !row.classList.contains('pk-table__group'); }).sort(function (a, b) {
+        return (up ? 1 : -1) * value(a).localeCompare(value(b), 'de', { numeric: true });
+      }).forEach(function (row) { body.append(row); });
+    });
   }
 
   /* ---- Reiter ---- */
@@ -1307,6 +1316,42 @@
     tick();
   }
 
+  /* ---- Bereichsleiste: die aktuelle Seite in Sicht holen, am Rand zeigen, dass es weitergeht ---- */
+  function tabbar(bar) {
+    function edges() {
+      var rest = bar.scrollWidth - bar.clientWidth;
+      bar.dataset.more = (bar.scrollLeft > 1 ? 'left ' : '') + (bar.scrollLeft < rest - 1 ? 'right' : '');
+    }
+    var current = bar.querySelector('[aria-current="page"], [aria-pressed="true"]');
+    if (current) bar.scrollLeft += current.getBoundingClientRect().left - bar.getBoundingClientRect().left - (bar.clientWidth - current.offsetWidth) / 2;
+    bar.addEventListener('scroll', edges, { passive: true });
+    var size = new ResizeObserver(edges); // auch die Punkte: sie wachsen, wenn die Schrift geladen ist
+    [bar].concat(Array.from(bar.querySelectorAll('a, button'))).forEach(function (one) { size.observe(one); });
+    edges();
+  }
+
+  /* ---- Programmkarten: die Gruppe über der ersten Karte jeder Zeile, auf dem Handy ein Streifen ---- */
+  function cardIndex(root) {
+    function label() {
+      var cells = Array.from(root.querySelectorAll('li')), tops = cells.map(function (cell) { return cell.offsetTop; });
+      cells.forEach(function (cell, i) {
+        var first = !cell.previousElementSibling, row = i === 0 || tops[i] !== tops[i - 1];
+        cell.dataset.pkLabel = first || row ? cell.parentNode.getAttribute('aria-label') || '' : '';
+        cell.toggleAttribute('data-pk-again', !first && row);
+        cell.toggleAttribute('data-pk-end', i === cells.length - 1 || tops[i] !== tops[i + 1]);
+        var card = cell.querySelector('.pk-index__card'), name = card && card.querySelector('b');
+        if (!name) return;
+        if (name.scrollWidth > name.clientWidth) card.dataset.pkTip = name.textContent; // abgeschnitten: der ganze Name als Kurzhinweis
+        else delete card.dataset.pkTip;
+      });
+    }
+    new ResizeObserver(label).observe(root);
+    new MutationObserver(label).observe(root, { childList: true, subtree: true });
+    if (document.fonts) document.fonts.ready.then(label); // mit der richtigen Schrift ist der Name breiter
+    label();
+    tabbar(root);
+  }
+
   /* ---- Bausteine, die das Skript aufbaut, auch in später eingefügtem HTML ---- */
   var built = new WeakSet();
   function each(node, selector, run) {
@@ -1325,6 +1370,8 @@
     each(node, '.pk textarea', textArea);
     each(node, '.pk-secret[data-state]', function (root) { setSecret(root, root.dataset.state); });
     each(node, 'details[data-pk-remember]', recall);
+    each(node, '.pk-tabbar', tabbar);
+    each(node, '.pk-index', cardIndex);
     each(node, '[data-pk-menu]', function (button) { button.setAttribute('aria-expanded', String(!matchMedia('(max-width: 1023px)').matches && !document.documentElement.classList.contains('pk-menu-collapsed'))); });
     each(node, '[data-pk-wait]', countdown);
     each(node, '[data-pk-retry]', retry);

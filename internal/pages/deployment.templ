@@ -16,10 +16,10 @@ templ singleView(c *live.Ctx, p *single) {
 			<div wire:poll.1500ms="refreshLive" wire:key="poll"></div>
 		}
 		@ui.Header(p.Env, ui.H{Title: d.Hostname, Logo: App, Back: p.Link("deployments"), BackLabel: "Deployments", Badge: ui.Pill(jobState(d.Status), ""), Sub: singleFacts(d), Actions: singleActions(p)})
-		@steps(d.Steps, "m-3 sm:grid-cols-4 2xl:grid-cols-8", "Fortschritt")
+		@steps(d.Steps, "Fortschritt", p.took())
 		if removal := p.removal(); len(removal) > 0 {
 			<div class={ "mx-3 mt-1", heading }>Container entfernen</div>
-			@steps(removal, "m-3 mt-2 sm:grid-cols-5", "Fortschritt beim Entfernen")
+			@steps(removal, "Fortschritt beim Entfernen", "")
 			if d.Result.RemovalError != "" && d.Status != "removing" {
 				@trouble("Entfernen fehlgeschlagen", d.Result.RemovalError, false)
 			}

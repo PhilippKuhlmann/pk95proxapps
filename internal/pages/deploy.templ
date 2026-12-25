@@ -91,7 +91,7 @@ templ target(p *deploy) {
 			<div class="pk-note pk-note--yellow mt-3" role="alert">
 				@ui.Icon(ui.I{Name: "warn", Class: "mt-0.5 h-4 w-4 shrink-0"})
 				<span class="min-w-0 flex-1 wrap-anywhere">Proxmox-Abfrage fehlgeschlagen: { p.Problem }</span>
-				<button type="button" wire:click="loadNodes" class="shrink-0 text-sm font-medium text-yellow-text underline">Erneut versuchen</button>
+				<button type="button" wire:click="loadNodes" class="shrink-0 text-sm font-medium text-yellow-text hover:underline">Erneut versuchen</button>
 			</div>
 		}
 	</div>

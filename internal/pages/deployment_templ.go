@@ -50,7 +50,7 @@ func singleView(c *live.Ctx, p *single) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = steps(d.Steps, "m-3 sm:grid-cols-4 2xl:grid-cols-8", "Fortschritt").Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = steps(d.Steps, "Fortschritt", p.took()).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -95,7 +95,7 @@ func singleView(c *live.Ctx, p *single) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = steps(removal, "m-3 mt-2 sm:grid-cols-5", "Fortschritt beim Entfernen").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = steps(removal, "Fortschritt beim Entfernen", "").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
