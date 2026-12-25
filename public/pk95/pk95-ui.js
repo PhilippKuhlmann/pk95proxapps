@@ -142,12 +142,14 @@
 
   /* ---- Reiter ---- */
   function selectTab(tab) {
+    // Mehrere Reiter dürfen sich eine Fläche teilen: Die des gewählten bleibt immer sichtbar.
+    var shown = document.getElementById(tab.getAttribute('aria-controls'));
     tab.closest('[role="tablist"]').querySelectorAll('[role="tab"]').forEach(function (other) {
       var on = other === tab;
       other.setAttribute('aria-selected', String(on));
       other.tabIndex = on ? 0 : -1;
       var panel = document.getElementById(other.getAttribute('aria-controls'));
-      if (panel) panel.hidden = !on;
+      if (panel) panel.hidden = panel !== shown;
     });
   }
   document.addEventListener('keydown', function (event) {
