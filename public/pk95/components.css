@@ -37,7 +37,7 @@
 .pk .pk-btn--red { background: var(--pk-red); }
 .pk .pk-btn--red:hover { background: var(--pk-red-hover); }
 /* Löschen offen auf einer Seite: weiß mit roter Schrift. Kräftig rot ist erst der Knopf in der Rückfrage. */
-.pk .pk-btn--delete { background: light-dark(#fff, #374151); border-color: var(--pk-control); color: var(--pk-red-text); }
+.pk .pk-btn--delete { background: light-dark(#fff, #374151); border-color: var(--pk-control); color: var(--pk-red-control); }
 .pk .pk-btn--delete:not(:disabled):hover { background: var(--pk-red-soft); border-color: var(--pk-red-line); }
 .pk-btn--small { min-height: 30px; padding: 5px 12px; font-size: var(--pk-text-small); }
 .pk-btn--wide { display: flex; width: 100%; min-height: 42px; }
@@ -804,7 +804,7 @@ body:has(.pk-savebar) .pk-toasts { bottom: 100px; }
 .pk-menu__box :is(a, button) { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 16px; border: 0; background: none; text-align: left; text-decoration: none; cursor: pointer; }
 .pk .pk-menu__box :is(a, button) { color: var(--pk-ink-2); }
 .pk .pk-menu__box :is(a, button):hover { background: var(--pk-hover); }
-.pk .pk-menu__box .red { color: var(--pk-red-text); }
+.pk .pk-menu__box .red { color: var(--pk-red-control); }
 .pk-menu__box .pk-icon { width: 16px; height: 16px; }
 .pk-menu__box hr { margin: 4px 0; border: 0; border-top: 1px solid var(--pk-line); }
 .pk-user { padding: 5px 10px; border-radius: var(--pk-radius); color: var(--pk-ink-2); font-weight: 500; }
