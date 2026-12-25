@@ -557,17 +557,17 @@ textarea.pk-input { display: block; min-height: 84px; max-height: 50dvh; resize:
 .pk-segments button:hover { background: var(--pk-hover); }
 .pk .pk-segments button[aria-pressed="true"] { background: var(--pk-blue); color: #fff; }
 .pk .pk-segments button:focus-visible { outline-offset: -2px; }
-.pk-tabs { display: inline-flex; gap: 4px; max-width: 100%; padding: 4px; border-radius: var(--pk-radius); background: var(--pk-track); overflow-x: auto; }
-.pk-tabs [role="tab"] { min-height: 36px; padding: 6px 16px; border: 0; border-radius: var(--pk-radius-badge); background: transparent; color: var(--pk-ink-2); white-space: nowrap; cursor: pointer; transition: background-color .15s; }
-.pk .pk-tabs [role="tab"]:hover { color: var(--pk-ink); }
-.pk .pk-tabs [role="tab"][aria-selected="true"] { background: var(--pk-track-on); color: var(--pk-ink); font-weight: 700; box-shadow: var(--pk-shadow); }
+/* Reiter: so breit wie ihr Inhalt, auch im Raster und am Handy. Der offene sieht aus wie der offene Punkt im Menü. */
+.pk-tabs { display: inline-flex; justify-self: start; align-self: start; gap: 4px; max-width: 100%; padding: 4px; border: 1px solid var(--pk-line); border-radius: var(--pk-radius); background: var(--pk-panel); overflow-x: auto; }
+.pk-tabs [role="tab"] { flex: none; min-height: 36px; padding: 6px 16px; border: 0; border-radius: var(--pk-radius-badge); background: transparent; color: var(--pk-ink); font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color .15s; }
+.pk .pk-tabs [role="tab"]:hover { background: var(--pk-hover); }
+.pk .pk-tabs [role="tab"][aria-selected="true"] { background: var(--pk-blue-soft); color: var(--pk-blue-text); font-weight: 600; }
 .pk .pk-tabs [role="tab"]:focus-visible { outline-offset: -2px; }
 /* In einem hohen Dialog schrumpfen die Reiter nicht (overflow-x nimmt ihnen die Mindesthöhe) */
-.pk-stack > .pk-tabs, .pk-dialog__body > .pk-tabs { min-height: 44px; }
-@media (max-width: 640px) { .pk-stack > .pk-tabs, .pk-dialog__body > .pk-tabs { min-height: 52px; } }
+.pk-stack > .pk-tabs, .pk-dialog__body > .pk-tabs { min-height: 46px; }
 @media (max-width: 640px) {
-  .pk-tabs { display: flex; }
-  .pk-tabs [role="tab"] { flex: 1 0 auto; min-height: 44px; padding-inline: 12px; }
+  .pk-stack > .pk-tabs, .pk-dialog__body > .pk-tabs { min-height: 54px; }
+  .pk-tabs [role="tab"] { min-height: 44px; padding-inline: 12px; }
 }
 /* Bereichsleiste: Links zu den Unterseiten eines Bereichs, unter dem Seitenkopf. Passt sie nicht, wischt man sie seitlich; der Rand läuft dort aus, wo es weitergeht. */
 .pk-tabbar { --pk-fade-l: 0px; --pk-fade-r: 0px; display: flex; gap: 2px; min-width: 0; min-height: 44px; box-shadow: inset 0 -1px var(--pk-line); overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(to right, transparent, #000 var(--pk-fade-l), #000 calc(100% - var(--pk-fade-r)), transparent); }
