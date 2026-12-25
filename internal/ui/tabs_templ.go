@@ -9,7 +9,7 @@ package ui
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
-// Tabs are the parts of a page in a grey bar, the open one is white. On a phone the bar scrolls sideways itself,
+// Tabs are the parts of a page in a bar as wide as they are, the open one is light blue. On a phone the bar scrolls sideways itself,
 // not the page. The clicked one looks open at once.
 func Tabs(s S, attrs A) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {

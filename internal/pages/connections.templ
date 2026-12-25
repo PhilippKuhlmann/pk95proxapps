@@ -52,7 +52,7 @@ templ connectionRow(p *connections, s *connection) {
 			if s.TLSMode == "verify" {
 				<span class="pk-tag pk-tag--green">CA-geprüft</span>
 			} else {
-				<span class="inline-flex items-center gap-1.5" data-pk-tip={ s.Fingerprint }>
+				<span class="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1" data-pk-tip={ s.Fingerprint }>
 					<span class={ badge }>Fingerabdruck</span>
 					<span class="font-mono text-xs text-ink-2" aria-hidden="true">{ shorten(s.Fingerprint, 11, "…") }</span><span class="sr-only">{ s.Fingerprint }</span>
 				</span>
