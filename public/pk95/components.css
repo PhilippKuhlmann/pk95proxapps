@@ -30,6 +30,7 @@
 .pk-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 7px 16px; border: 1px solid transparent; border-radius: var(--pk-radius);
   background: var(--pk-blue); color: #fff; font: 700 var(--pk-text)/1.4 var(--pk-font); white-space: nowrap; text-decoration: none; cursor: pointer; box-shadow: var(--pk-shadow); transition: background-color .15s; }
 .pk .pk-btn { color: #fff; }
+@media (max-width: 374px) { .pk-btn { flex-shrink: 0; max-width: 100%; white-space: normal; } } /* nur eine Beschriftung, die breiter ist als ihre Zeile, bricht um */
 .pk-btn:hover { background: var(--pk-blue-hover); }
 .pk-btn .pk-icon { width: 16px; height: 16px; stroke-width: 2; }
 .pk .pk-btn--plain { background: light-dark(#fff, #374151); border-color: var(--pk-control); color: var(--pk-ink-2); }
