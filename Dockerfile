@@ -29,6 +29,12 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags=
 # -------------------------------------------------------------------- Runtime
 FROM alpine:3.25
 
+# Release version, set by CI from the git tag (v1.2.3 → 1.2.3); reported by /core/manifest.
+ARG VERSION=1.0.0
+# Packages fixed since the base image was made. ARG VERSION above makes every release run this anew: without it the
+# build cache would keep the packages of the first build.
+RUN apk upgrade --no-cache
+
 # 82 is the www-data of the images before 2.0: their volumes belong to it, and the way back stays open.
 RUN apk add --no-cache ca-certificates iputils-ping su-exec tzdata \
     && adduser -u 82 -D -S -H -G www-data www-data
@@ -38,8 +44,6 @@ COPY docker/entrypoint.sh /usr/local/bin/entrypoint
 RUN chmod +x /usr/local/bin/entrypoint && mkdir -p /app/storage && chown www-data:www-data /app/storage
 WORKDIR /app
 
-# Release version, set by CI from the git tag (v1.2.3 → 1.2.3); reported by /core/manifest.
-ARG VERSION=1.0.0
 LABEL org.opencontainers.image.version=$VERSION
 
 ENV PK95PROXAPPS_VERSION=$VERSION \
